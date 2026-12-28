@@ -17,13 +17,31 @@ app.set('trust proxy', 1);
 app.use(compression());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ limit: '15mb', extended: true }));
-app.use(express.static(path.join(__dirname, 'public')));
+
+// Bloquear descarga pública de archivos del servidor
+const archivosPrivados = new Set([
+    '/server.js',
+    '/database.js',
+    '/discordauth.js',
+    '/discordbot.js',
+    '/ascensosservice.js',
+    '/package.json',
+    '/package-lock.json',
+    '/taller.db'
+]);
+
+app.use((req, res, next) => {
+    if (archivosPrivados.has(req.path.toLowerCase())) {
+        return res.status(403).send('Acceso denegado');
+    }
+    next();
+});
+
 app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'), (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'index.html'));
-    });
+    res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.get('/ping', (req, res) => res.status(200).send('OK'));
@@ -91,7 +109,6 @@ app.put('/api/usuarios/:id/vincular-discord', async (req, res) => {
     const forzar = Boolean(req.body.forzar);
 
     try {
-        // Si lo dejan vacío, solo desvincula
         if (!discordId) {
             await db.execute({ sql: "UPDATE usuarios SET discord_id = NULL WHERE id = ?", args: [uid] });
             try { await db.execute({ sql: "UPDATE ascensos_datos SET discord_id = '' WHERE usuario_id = ?", args: [uid] }); } catch {}
@@ -99,7 +116,6 @@ app.put('/api/usuarios/:id/vincular-discord', async (req, res) => {
             return res.json({ message: "Discord desvinculado de esta cuenta." });
         }
 
-        // Verificar si ese Discord ID ya está asignado a otra cuenta
         const conflicto = await db.execute({
             sql: "SELECT id, nombre, usuario FROM usuarios WHERE discord_id = ? AND id != ?",
             args: [discordId, uid]
@@ -113,7 +129,6 @@ app.put('/api/usuarios/:id/vincular-discord', async (req, res) => {
                     error: `Ese Discord ID ya está vinculado a "${conflicto.rows[0].nombre}" (@${conflicto.rows[0].usuario}).`
                 });
             }
-            // Reasignar limpiamente al usuario seleccionado
             const otroId = Number(conflicto.rows[0].id);
             await db.execute({ sql: "UPDATE usuarios SET discord_id = NULL WHERE id = ?", args: [otroId] });
             try { await db.execute({ sql: "UPDATE ascensos_datos SET discord_id = '' WHERE usuario_id = ?", args: [otroId] }); } catch {}
@@ -126,7 +141,6 @@ app.put('/api/usuarios/:id/vincular-discord', async (req, res) => {
             args: [uid, discordId]
         });
 
-        // Traer apodo del servidor, foto y rango usando el Bot inmediatamente
         const syncRes = await sincronizarUsuarioConDiscord(uid, { forzar: true, notificarCambioGlobal });
         res.json({
             message: syncRes.ok
@@ -297,7 +311,7 @@ app.post('/api/ascensos/aplicar-ahora', async (req, res) => {
 });
 
 // ==========================================
-// CONVENIOS, AUTH CLÁSICO Y ALMACÉN
+// CONVENIOS Y ALMACÉN
 // ==========================================
 app.get('/api/convenios', async (req, res) => {
     try { res.json((await db.execute("SELECT * FROM convenios_facciones ORDER BY faccion ASC")).rows); }
@@ -322,57 +336,6 @@ app.delete('/api/convenios/:id', async (req, res) => {
         await db.execute({ sql: "DELETE FROM convenios_facciones WHERE id = ?", args: [req.params.id] });
         notificarCambioGlobal('convenios_actualizados');
         res.json({ message: "Convenio eliminado." });
-    } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/register', async (req, res) => {
-    const { nombre, usuario, password } = req.body;
-    if (!nombre || !usuario || !password) return res.status(400).json({ error: "Faltan campos por llenar." });
-    try {
-        const checkUser = await db.execute("SELECT COUNT(*) as total FROM usuarios");
-        const esPrimero = Number(checkUser.rows[0].total) === 0;
-        const rolInicial = esPrimero ? 'jefe' : 'empleado';
-        const comisionInicial = esPrimero ? 0 : 30;
-        const result = await db.execute({
-            sql: "INSERT INTO usuarios (nombre, usuario, password, comision_porcentaje, rol, puntos) VALUES (?, ?, ?, ?, ?, 0)",
-            args: [nombre, usuario.trim().toLowerCase(), password, comisionInicial, rolInicial]
-        });
-        notificarCambioGlobal('nuevo_usuario');
-        res.json({ id: Number(result.lastInsertRowid), nombre, usuario, comision_porcentaje: comisionInicial, rol: rolInicial, puntos: 0, avatar: null });
-    } catch (err) {
-        if (err.message?.includes('UNIQUE')) return res.status(400).json({ error: "El nombre de usuario ya está registrado." });
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.post('/api/login', async (req, res) => {
-    const { usuario, password } = req.body;
-    const userClean = (usuario || '').trim().toLowerCase();
-    try {
-        const result = await db.execute({
-            sql: `SELECT id, nombre, usuario, COALESCE(rol, 'empleado') as rol,
-                         COALESCE(comision_porcentaje, 30) as comision_porcentaje,
-                         COALESCE(puntos, 0) as puntos, avatar, discord_id,
-                         COALESCE(created_at, CURRENT_TIMESTAMP) as created_at
-                  FROM usuarios WHERE usuario = ? AND password = ?`,
-            args: [userClean, password]
-        });
-        if (result.rows.length === 0) return res.status(401).json({ error: "Usuario o contraseña incorrectos." });
-        const user = result.rows[0];
-        if (user.discord_id) {
-            await sincronizarUsuarioConDiscord(user.id, { forzar: false, notificarCambioGlobal }).catch(() => {});
-        }
-        const refreshed = (await db.execute({
-            sql: `SELECT id, nombre, usuario, COALESCE(rol, 'empleado') as rol,
-                         COALESCE(comision_porcentaje, 30) as comision_porcentaje,
-                         COALESCE(puntos, 0) as puntos, avatar, discord_id,
-                         COALESCE(created_at, CURRENT_TIMESTAMP) as created_at
-                  FROM usuarios WHERE id = ?`,
-            args: [user.id]
-        })).rows[0] || user;
-
-        setSessionCookie(req, res, refreshed.id);
-        res.json(refreshed);
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
