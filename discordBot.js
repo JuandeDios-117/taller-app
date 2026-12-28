@@ -1,20 +1,21 @@
 const db = require('./database');
-const { CATALOGO_RANGOS, deducirClaveRango } = require('./ascensosService');
+const { deducirClaveRango } = require('./ascensosService');
 
-// Cooldown en memoria para no saturar la API de Discord en recargas seguidas
 const ultimaSincronizacion = new Map();
 const COOLDOWN_MS = 1000 * 60 * 2; // 2 minutos
 
-const ORDEN_PRIORIDAD_ROLES = [
-    'jefe',
-    'subjefe',
-    'encargado',
-    'maestro',
-    'experto',
-    'senior',
-    'mecanico',
-    'pruebas'
-];
+function limpiarId(valor) {
+    return (valor || '').toString().replace(/[<@!&>]/g, '').trim();
+}
+
+function esOwnerDiscord(discordId) {
+    const idLimpio = limpiarId(discordId);
+    if (!idLimpio) return false;
+    const raw = (process.env.OWNER_DISCORD_ID || process.env.ADMIN_DISCORD_ID || '').trim();
+    if (!raw) return false;
+    const lista = raw.split(',').map(x => limpiarId(x)).filter(Boolean);
+    return lista.includes(idLimpio);
+}
 
 async function obtenerConfigDiscord() {
     const config = {};
@@ -25,22 +26,15 @@ async function obtenerConfigDiscord() {
     return config;
 }
 
-function limpiarId(valor) {
-    return (valor || '').toString().replace(/[<@!&>]/g, '').trim();
-}
-
 function construirAvatarMiembro(guildId, discordId, member) {
-    // 1. Avatar específico del servidor si tiene
     if (member.avatar) {
         const ext = member.avatar.startsWith('a_') ? 'gif' : 'png';
         return `https://cdn.discordapp.com/guilds/${guildId}/users/${discordId}/avatars/${member.avatar}.${ext}?size=256`;
     }
-    // 2. Avatar global del usuario
     if (member.user && member.user.avatar) {
         const ext = member.user.avatar.startsWith('a_') ? 'gif' : 'png';
         return `https://cdn.discordapp.com/avatars/${discordId}/${member.user.avatar}.${ext}?size=256`;
     }
-    // 3. Avatar por defecto de Discord
     try {
         const idx = Number((BigInt(discordId) >> 22n) % 6n);
         return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
@@ -66,47 +60,24 @@ async function obtenerMiembroServidorDiscord(discordId, configMap) {
             }
         });
 
-        if (res.status === 404) {
-            return { ok: false, razon: 'El usuario no se encuentra en el servidor de Discord.' };
-        }
+        if (res.status === 404) return { ok: false, razon: 'El usuario no se encuentra en el servidor de Discord.' };
         if (!res.ok) {
             const errTxt = await res.text();
             return { ok: false, razon: `Error Discord API (${res.status}): ${errTxt.slice(0, 120)}` };
         }
 
         const member = await res.json();
-        const apodoServidor = (member.nick || member.user?.global_name || member.user?.username || '').trim();
         const avatarUrl = construirAvatarMiembro(guildId, idLimpio, member);
-        const rolesUsuario = Array.isArray(member.roles) ? member.roles.map(String) : [];
 
-        return {
-            ok: true,
-            discord_id: idLimpio,
-            apodo: apodoServidor,
-            avatar: avatarUrl,
-            roles: rolesUsuario
-        };
+        return { ok: true, discord_id: idLimpio, avatar: avatarUrl };
     } catch (err) {
         return { ok: false, razon: err.message };
     }
 }
 
-function detectarRangoDesdeRoles(rolesMiembro, configMap) {
-    if (!Array.isArray(rolesMiembro) || rolesMiembro.length === 0) return null;
-    const setRoles = new Set(rolesMiembro.map(String));
-
-    for (const clave of ORDEN_PRIORIDAD_ROLES) {
-        const roleIdConfig = limpiarId(configMap[`rol_${clave}`]);
-        if (roleIdConfig && setRoles.has(roleIdConfig)) {
-            return clave;
-        }
-    }
-    return null;
-}
-
 /**
- * Sincroniza un usuario de la BD con su apodo del servidor, foto de perfil y rango en Discord.
- * Respeta todo su progreso (id, facturas, puntos, comisiones previas).
+ * Sincroniza ÚNICAMENTE la foto de perfil y el Discord ID.
+ * Respeta siempre el nombre, rango y comisión configurados en la página web.
  */
 async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
     const uid = Number(usuarioId);
@@ -114,9 +85,7 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
 
     if (!forzar) {
         const ultima = ultimaSincronizacion.get(uid) || 0;
-        if (Date.now() - ultima < COOLDOWN_MS) {
-            return { ok: true, omitido: true };
-        }
+        if (Date.now() - ultima < COOLDOWN_MS) return { ok: true, omitido: true };
     }
 
     const userRes = await db.execute({
@@ -138,50 +107,44 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
         } catch {}
     }
 
-    if (!discordId) {
-        return { ok: false, razon: 'Este trabajador no tiene Discord ID vinculado.' };
-    }
+    if (!discordId) return { ok: false, razon: 'Este trabajador no tiene Discord ID vinculado.' };
 
+    const esOwner = esOwnerDiscord(discordId);
     const configMap = await obtenerConfigDiscord();
     const miembro = await obtenerMiembroServidorDiscord(discordId, configMap);
+
+    let nuevoRol = u.rol;
+    let nuevaComision = Number(u.comision_porcentaje);
+
+    if (esOwner) {
+        nuevoRol = 'jefe';
+        nuevaComision = 0;
+    }
+
     if (!miembro.ok) {
+        if (esOwner && (u.rol !== 'jefe' || Number(u.comision_porcentaje) !== 0)) {
+            await db.execute({ sql: "UPDATE usuarios SET rol = 'jefe', comision_porcentaje = 0 WHERE id = ?", args: [uid] });
+        }
         return miembro;
     }
 
     ultimaSincronizacion.set(uid, Date.now());
 
-    // 1. Nombre: usa el apodo del servidor si existe
-    const nuevoNombre = miembro.apodo || u.nombre;
-    // 2. Foto de perfil: usa la de Discord
+    // Solo actualiza foto de perfil (y protege rol Jefe si es OWNER_DISCORD_ID); jamás toca nombre ni rangos de la web
     const nuevoAvatar = miembro.avatar || u.avatar;
 
-    // 3. Rango y comisión según roles configurados en discord_config
-    const claveDetectada = detectarRangoDesdeRoles(miembro.roles, configMap);
-    let nuevoRol = u.rol;
-    let nuevaComision = Number(u.comision_porcentaje);
-
-    if (claveDetectada && CATALOGO_RANGOS[claveDetectada]) {
-        const infoRango = CATALOGO_RANGOS[claveDetectada];
-        nuevaComision = infoRango.comision;
-
-        if (claveDetectada === 'jefe') {
-            nuevoRol = 'jefe';
-        } else if (claveDetectada === 'subjefe') {
-            nuevoRol = 'admin';
-        } else {
-            // Si tenía acceso admin manual se conserva; si era jefe y bajó en Discord pasa a empleado
-            nuevoRol = u.rol === 'admin' ? 'admin' : 'empleado';
-        }
+    if (esOwner) {
+        await db.execute({
+            sql: "UPDATE usuarios SET avatar = ?, discord_id = ?, rol = 'jefe', comision_porcentaje = 0 WHERE id = ?",
+            args: [nuevoAvatar, discordId, uid]
+        });
+    } else {
+        await db.execute({
+            sql: "UPDATE usuarios SET avatar = ?, discord_id = ? WHERE id = ?",
+            args: [nuevoAvatar, discordId, uid]
+        });
     }
 
-    await db.execute({
-        sql: `UPDATE usuarios
-              SET nombre = ?, avatar = ?, discord_id = ?, rol = ?, comision_porcentaje = ?
-              WHERE id = ?`,
-        args: [nuevoNombre, nuevoAvatar, discordId, nuevoRol, nuevaComision, uid]
-    });
-
-    // Asegurar sincronía en ascensos_datos sin borrar un rango_postular ya elegido
     const claveFinal = deducirClaveRango(nuevoRol, nuevaComision);
     try {
         const existeAsc = await db.execute({ sql: "SELECT rango_postular FROM ascensos_datos WHERE usuario_id = ?", args: [uid] });
@@ -191,17 +154,14 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
                 args: [uid, discordId, claveFinal]
             });
         } else {
-            await db.execute({
-                sql: "UPDATE ascensos_datos SET discord_id = ? WHERE usuario_id = ?",
-                args: [discordId, uid]
-            });
+            await db.execute({ sql: "UPDATE ascensos_datos SET discord_id = ? WHERE usuario_id = ?", args: [discordId, uid] });
         }
     } catch {}
 
     if (typeof notificarCambioGlobal === 'function') {
         notificarCambioGlobal('usuario_modificado', {
             usuario_id: uid,
-            nombre: nuevoNombre,
+            nombre: u.nombre,
             avatar: nuevoAvatar,
             comision_porcentaje: nuevaComision,
             rol: nuevoRol,
@@ -209,15 +169,14 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
         });
         notificarCambioGlobal('avatar_actualizado');
         notificarCambioGlobal('top_actualizado');
-        notificarCambioGlobal('ascensos_actualizados');
     }
 
     return {
         ok: true,
         usuario_id: uid,
-        nombre: nuevoNombre,
+        nombre: u.nombre,
         avatar: nuevoAvatar,
-        rango_detectado: claveDetectada || deducirClaveRango(nuevoRol, nuevaComision),
+        rango_detectado: claveFinal,
         rol: nuevoRol,
         comision_porcentaje: nuevaComision
     };
@@ -225,6 +184,7 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
 
 module.exports = {
     limpiarId,
+    esOwnerDiscord,
     sincronizarUsuarioConDiscord,
     obtenerMiembroServidorDiscord
 };

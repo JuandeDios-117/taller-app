@@ -79,10 +79,8 @@ const catalogo = [
     }
 ];
 
-// Estado global compartido entre core.js, calculadora.js y admin.js
 let usuarioActual = null;
 let pestanaActiva = 'calculadora';
-let esModoRegistro = false;
 let carrito = {};
 let descuentoPorcentaje = 0;
 let convenioActivo = null;
@@ -95,7 +93,6 @@ let usuariosOnlineSet = new Set();
 let piezasImagenes = {};
 let zonaHorariaActiva = localStorage.getItem('ae_timezone') || 'America/Mexico_City';
 
-// Favicon circular
 (function crearFaviconCircular() {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -110,7 +107,6 @@ let zonaHorariaActiva = localStorage.getItem('ae_timezone') || 'America/Mexico_C
     };
 })();
 
-// Relojes
 function actualizarRelojesMultiZona() {
     const ahora = new Date();
     const op = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
@@ -121,7 +117,6 @@ function actualizarRelojesMultiZona() {
 setInterval(actualizarRelojesMultiZona, 1000);
 actualizarRelojesMultiZona();
 
-// Helpers de formato, niveles, rangos y medallas
 function obtenerRankInfoPorNivel(nivel) {
     if (nivel >= 90) return LOL_RANKS_CONFIG.challenger;
     if (nivel >= 75) return LOL_RANKS_CONFIG.grandmaster;
@@ -165,17 +160,11 @@ function formatearFechaConZona(fechaStr) {
 function cambiarZonaHorariaFacturas(tz) {
     zonaHorariaActiva = tz;
     localStorage.setItem('ae_timezone', tz);
-    const mapBtns = [
-        ['btnTzMx', 'America/Mexico_City'], ['btnTzEs', 'Europe/Madrid'], ['btnTzAr', 'America/Argentina/Buenos_Aires']
-    ];
-    mapBtns.forEach(([id, val]) => {
+    [['btnTzMx', 'America/Mexico_City'], ['btnTzEs', 'Europe/Madrid'], ['btnTzAr', 'America/Argentina/Buenos_Aires']].forEach(([id, val]) => {
         const b = document.getElementById(id);
         if (b) b.className = tz === val ? 'px-3 py-1 rounded-lg text-xs font-black bg-cyan-600 text-white border border-cyan-400' : 'px-3 py-1 rounded-lg text-xs font-black bg-zinc-800 text-zinc-300 border border-zinc-700';
     });
-    const mapAdm = [
-        ['btnAdminTzMx', 'America/Mexico_City'], ['btnAdminTzEs', 'Europe/Madrid'], ['btnAdminTzAr', 'America/Argentina/Buenos_Aires']
-    ];
-    mapAdm.forEach(([id, val]) => {
+    [['btnAdminTzMx', 'America/Mexico_City'], ['btnAdminTzEs', 'Europe/Madrid'], ['btnAdminTzAr', 'America/Argentina/Buenos_Aires']].forEach(([id, val]) => {
         const b = document.getElementById(id);
         if (b) b.className = tz === val ? 'px-2 py-0.5 rounded text-[11px] font-black bg-cyan-600 text-white' : 'px-2 py-0.5 rounded text-[11px] font-bold text-zinc-400';
     });
@@ -266,14 +255,14 @@ function generarMedallas(facturas, totalVendido, usuarioId) {
     });
     const ov = JSON.parse(localStorage.getItem(`ae_custom_badges_${usuarioId}`)) || {};
     return [
-        { id: 'm1', titulo: 'Rey del V12',    icon: '👑', colorRibbon: 'bg-amber-500',   colorBorde: 'border-amber-500 text-amber-300',     desc: 'Instala 3+ Motores V12', activa: ov.m1 !== undefined ? ov.m1 : totalV12 >= 3 },
-        { id: 'm2', titulo: 'Adicto al Nitro',icon: '💨', colorRibbon: 'bg-cyan-500',    colorBorde: 'border-cyan-500 text-cyan-300',       desc: 'Vende 5+ Piezas Nitro',  activa: ov.m2 !== undefined ? ov.m2 : totalNitro >= 5 },
-        { id: 'm3', titulo: 'Rey del Drift',  icon: '🏎️', colorRibbon: 'bg-fuchsia-500', colorBorde: 'border-fuchsia-500 text-fuchsia-300', desc: 'Instala Kits de Drift',  activa: ov.m3 !== undefined ? ov.m3 : totalDrift >= 2 },
-        { id: 'm4', titulo: 'Mente V8',       icon: '⚙️', colorRibbon: 'bg-blue-500',    colorBorde: 'border-blue-500 text-blue-300',       desc: 'Instala 5+ Motores V8',  activa: ov.m4 !== undefined ? ov.m4 : totalV8 >= 5 },
-        { id: 'm5', titulo: 'Detallador Pro', icon: '🧼', colorRibbon: 'bg-emerald-500', colorBorde: 'border-emerald-500 text-emerald-300', desc: '10+ Kits de Limpieza',   activa: ov.m5 !== undefined ? ov.m5 : totalLimpieza >= 10 },
-        { id: 'm6', titulo: 'Gran Negocio',   icon: '⚡', colorRibbon: 'bg-yellow-400',  colorBorde: 'border-yellow-400 text-yellow-300',   desc: 'Factura de $1,000,000+', activa: ov.m6 !== undefined ? ov.m6 : facturasGrandes >= 1 },
-        { id: 'm7', titulo: 'Medio Millón',   icon: '💎', colorRibbon: 'bg-teal-400',    colorBorde: 'border-teal-400 text-teal-300',       desc: 'Vende $500,000+',        activa: ov.m7 !== undefined ? ov.m7 : totalVendido >= 500000 },
-        { id: 'm8', titulo: 'Millonario',     icon: '💰', colorRibbon: 'bg-rose-500',    colorBorde: 'border-rose-500 text-rose-400',       desc: 'Factura $5,000,000+',    activa: ov.m8 !== undefined ? ov.m8 : totalVendido >= 5000000 }
+        { id: 'm1', titulo: 'Rey del V12',     icon: '👑', colorRibbon: 'bg-amber-500',   colorBorde: 'border-amber-500 text-amber-300',     desc: 'Instala 3+ Motores V12', activa: ov.m1 !== undefined ? ov.m1 : totalV12 >= 3 },
+        { id: 'm2', titulo: 'Adicto al Nitro', icon: '💨', colorRibbon: 'bg-cyan-500',    colorBorde: 'border-cyan-500 text-cyan-300',       desc: 'Vende 5+ Piezas Nitro',  activa: ov.m2 !== undefined ? ov.m2 : totalNitro >= 5 },
+        { id: 'm3', titulo: 'Rey del Drift',   icon: '🏎️', colorRibbon: 'bg-fuchsia-500', colorBorde: 'border-fuchsia-500 text-fuchsia-300', desc: 'Instala Kits de Drift',  activa: ov.m3 !== undefined ? ov.m3 : totalDrift >= 2 },
+        { id: 'm4', titulo: 'Mente V8',        icon: '⚙️', colorRibbon: 'bg-blue-500',    colorBorde: 'border-blue-500 text-blue-300',       desc: 'Instala 5+ Motores V8',  activa: ov.m4 !== undefined ? ov.m4 : totalV8 >= 5 },
+        { id: 'm5', titulo: 'Detallador Pro',  icon: '🧼', colorRibbon: 'bg-emerald-500', colorBorde: 'border-emerald-500 text-emerald-300', desc: '10+ Kits de Limpieza',   activa: ov.m5 !== undefined ? ov.m5 : totalLimpieza >= 10 },
+        { id: 'm6', titulo: 'Gran Negocio',    icon: '⚡', colorRibbon: 'bg-yellow-400',  colorBorde: 'border-yellow-400 text-yellow-300',   desc: 'Factura de $1,000,000+', activa: ov.m6 !== undefined ? ov.m6 : facturasGrandes >= 1 },
+        { id: 'm7', titulo: 'Medio Millón',    icon: '💎', colorRibbon: 'bg-teal-400',    colorBorde: 'border-teal-400 text-teal-300',       desc: 'Vende $500,000+',        activa: ov.m7 !== undefined ? ov.m7 : totalVendido >= 500000 },
+        { id: 'm8', titulo: 'Millonario',      icon: '💰', colorRibbon: 'bg-rose-500',    colorBorde: 'border-rose-500 text-rose-400',       desc: 'Factura $5,000,000+',    activa: ov.m8 !== undefined ? ov.m8 : totalVendido >= 5000000 }
     ];
 }
 
@@ -291,7 +280,6 @@ function generarMedallasTopHTML(medallas) {
     return `<div class="flex flex-wrap items-center gap-1.5 mt-2">${badges || '<span class="text-[10px] text-zinc-500 italic">Sin condecoraciones</span>'}</div>`;
 }
 
-// Modales y avisos
 function mostrarAviso(titulo, mensaje, esError = false) {
     document.getElementById('modalAvisoTitulo').innerText = titulo;
     document.getElementById('modalAvisoMensaje').innerText = mensaje;
@@ -301,7 +289,6 @@ function mostrarAviso(titulo, mensaje, esError = false) {
     document.getElementById('modalAviso').classList.remove('hidden');
 }
 function cerrarModalAviso() { document.getElementById('modalAviso').classList.add('hidden'); }
-function cerrarModalRegistro() { document.getElementById('modalRegistro').classList.add('hidden'); toggleModoAuth(); }
 function cerrarModal() { document.getElementById('modalExito').classList.add('hidden'); }
 
 function mostrarLiveFeedVenta(trabajador, cliente, total) {
@@ -311,10 +298,9 @@ function mostrarLiveFeedVenta(trabajador, cliente, total) {
     setTimeout(() => feed.classList.add('hidden'), 6500);
 }
 
-// Carga de fotos de piezas desde BD
 async function cargarImagenesPiezas() {
     try {
-        const res = await fetch('/api/piezas/imagenes');
+        const res = await fetch('/api/piezas/imagenes', { cache: 'no-store' });
         if (res.ok) piezasImagenes = await res.json();
     } catch {}
     if (typeof renderCatalogo === 'function') renderCatalogo(true);
@@ -322,7 +308,6 @@ async function cargarImagenesPiezas() {
     if (typeof renderGestorFotosPiezas === 'function') renderGestorFotosPiezas();
 }
 
-// Barra de usuarios conectados
 function actualizarBarraOnline(onlineList) {
     usuariosOnlineSet = new Set(onlineList.map(u => Number(u.id)));
     document.getElementById('txtOnlineCount').innerText = `${onlineList.length} en línea`;
@@ -365,7 +350,6 @@ async function actualizarBarraNivelHeader() {
     } catch {}
 }
 
-// Vista principal según usuario logueado
 function actualizarVistaUsuario() {
     const container = document.getElementById('userInfo');
     const esAdminOJefe = usuarioActual && (usuarioActual.rol === 'admin' || usuarioActual.rol === 'jefe');
@@ -410,37 +394,8 @@ function actualizarVistaUsuario() {
     }
 }
 
-// Auth clásico + cierre de sesión
-function toggleModoAuth() {
-    esModoRegistro = !esModoRegistro;
-    document.getElementById('campoNombre').classList.toggle('hidden', !esModoRegistro);
-    document.getElementById('authTitle').innerText = esModoRegistro ? 'Crear Cuenta' : 'Acceso AutoExotic';
-    document.getElementById('btnAuth').innerText = esModoRegistro ? 'Registrar Trabajador' : 'Ingresar al Sistema';
-    document.getElementById('toggleText').innerText = esModoRegistro ? '¿Ya tienes cuenta?' : '¿No tienes cuenta clásica?';
-    document.getElementById('toggleBtn').innerText = esModoRegistro ? 'Ingresa aquí' : 'Regístrate';
-}
-
-async function procesarAuth() {
-    const usuario = document.getElementById('authUsuario').value.trim();
-    const password = document.getElementById('authPassword').value.trim();
-    if (esModoRegistro) {
-        const nombre = document.getElementById('regNombre').value.trim();
-        const res = await fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre, usuario, password }) });
-        const data = await res.json();
-        if (res.ok) {
-            document.getElementById('modalRegistroMensaje').innerText = `El trabajador "${nombre}" (@${usuario}) ha sido creado con éxito.`;
-            document.getElementById('modalRegistro').classList.remove('hidden');
-        } else mostrarAviso('Error de Registro', data.error, true);
-    } else {
-        const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, password }) });
-        const data = await res.json();
-        if (res.ok) { usuarioActual = data; actualizarVistaUsuario(); }
-        else mostrarAviso('Error de Acceso', data.error, true);
-    }
-}
-
 async function cerrarSesion() {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     socket.disconnect();
     socket.connect();
     usuarioActual = null;
@@ -448,9 +403,8 @@ async function cerrarSesion() {
     actualizarVistaUsuario();
 }
 
-// Cambio de pestañas
 function cambiarPestana(pestana) {
-    if (!usuarioActual) return mostrarAviso('Acceso Restringido', 'Debes iniciar sesión primero.');
+    if (!usuarioActual) return mostrarAviso('Acceso Restringido', 'Debes iniciar sesión con Discord primero.');
     const esAdminOJefe = usuarioActual.rol === 'admin' || usuarioActual.rol === 'jefe';
     if (['admin', 'almacen', 'ascensos'].includes(pestana) && !esAdminOJefe) {
         return mostrarAviso('Acceso Denegado', 'Solo administradores y jefes pueden acceder aquí.', true);
@@ -489,7 +443,6 @@ function cambiarPestana(pestana) {
     }
 }
 
-// Eventos Socket.io en tiempo real
 let debounceTimer = null;
 socket.on('online_users_update', (onlineList) => {
     actualizarBarraOnline(onlineList);
@@ -536,7 +489,6 @@ socket.on('db_update', (data) => {
     }, 250);
 });
 
-// Arranque automático (restaura sesión Discord/clásica y carga fotos de piezas)
 async function iniciarAplicacion() {
     await cargarImagenesPiezas();
 
@@ -549,7 +501,7 @@ async function iniciarAplicacion() {
     }
 
     try {
-        const res = await fetch('/api/auth/me');
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
         const data = await res.json();
         if (data.authenticated && data.user) {
             usuarioActual = data.user;
@@ -562,11 +514,14 @@ async function iniciarAplicacion() {
         mostrarAviso('Discord Vinculado', 'Tu cuenta quedó vinculada y sincronizada con tu apodo, foto y rango de Discord.');
     } else if (authError) {
         const msgs = {
-            discord_no_configurado: 'Faltan las variables DISCORD_CLIENT_ID / SECRET en el servidor.',
+            discord_no_configurado: 'Falta DISCORD_CLIENT_ID o DISCORD_CLIENT_SECRET en Render (Environment).',
+            discord_token: 'Discord rechazó el token. Revisa que DISCORD_CLIENT_SECRET sea el secreto de OAuth2 y que DISCORD_REDIRECT_URI coincida exactamente en Render y Discord.',
+            discord_perfil: 'No se pudo leer tu perfil desde Discord. Intenta de nuevo.',
             discord_ya_vinculado: 'Ese Discord ya está vinculado a otra cuenta. Un Admin puede reasignarlo desde el Panel Admin.',
-            discord_cancelado: 'Se canceló el inicio de sesión con Discord.'
+            discord_cancelado: 'Se canceló la autorización en Discord.',
+            discord_error: 'Ocurrió un error en el servidor al guardar tu sesión. Revisa la pestaña Logs en Render.'
         };
-        mostrarAviso('Error de Discord', msgs[authError] || 'No se pudo completar el inicio de sesión con Discord.', true);
+        mostrarAviso('Error al iniciar con Discord', msgs[authError] || `Error de Discord (${authError}).`, true);
     }
 }
 
