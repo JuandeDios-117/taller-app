@@ -23,8 +23,9 @@ async function initDB() {
             rol TEXT DEFAULT 'empleado'
         )`);
 
+        // SQLite/Turso no permite DEFAULT CURRENT_TIMESTAMP en ALTER TABLE, por eso se usa TEXT
         const columnasExtra = [
-            "ALTER TABLE usuarios ADD COLUMN created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+            "ALTER TABLE usuarios ADD COLUMN created_at TEXT",
             "ALTER TABLE usuarios ADD COLUMN puntos INTEGER DEFAULT 0",
             "ALTER TABLE usuarios ADD COLUMN avatar TEXT",
             "ALTER TABLE usuarios ADD COLUMN discord_id TEXT"
@@ -93,7 +94,6 @@ async function initDB() {
             estado_laboral TEXT DEFAULT 'Activo'
         )`);
 
-        // NUEVA TABLA: Imágenes por pieza/componente del catálogo
         await client.execute(`CREATE TABLE IF NOT EXISTS piezas_imagenes (
             pieza_id INTEGER PRIMARY KEY,
             imagen_url TEXT NOT NULL,

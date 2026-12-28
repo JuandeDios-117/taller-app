@@ -64,13 +64,11 @@ function clearSessionCookie(res) {
 }
 
 function getSessionUserId(req) {
-    // 1. Revisar encabezado Authorization (respaldo si el navegador bloquea cookies)
     const authHeader = req.headers.authorization || '';
     if (authHeader.startsWith('Bearer ')) {
         const uidFromHeader = verificarToken(authHeader.slice(7).trim());
         if (uidFromHeader) return uidFromHeader;
     }
-    // 2. Revisar cookie HttpOnly
     return verificarToken(parseCookies(req)[SESSION_COOKIE]);
 }
 
@@ -102,7 +100,6 @@ function redirigirConError(res, codigo, detalle = '') {
 }
 
 function registerAuthRoutes(app, notificarCambioGlobal) {
-    // Ruta de diagnóstico rápido (no expone secretos)
     app.get('/api/auth/debug', (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         res.json({
@@ -178,10 +175,9 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             const displayName = (discordUser.global_name || discordUser.username || 'Mecánico').trim();
             const baseUsername = (discordUser.username || `user_${discordId.slice(-4)}`).trim().toLowerCase();
 
-            // Asegurar columna discord_id por si la tabla era vieja
             try { await db.execute("ALTER TABLE usuarios ADD COLUMN discord_id TEXT"); } catch {}
+            try { await db.execute("ALTER TABLE usuarios ADD COLUMN created_at TEXT"); } catch {}
 
-            // Vincular cuenta estando ya logueado
             if (state === 'link') {
                 const currentUid = getSessionUserId(req);
                 if (currentUid) {
@@ -217,14 +213,12 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                 }
             }
 
-            // 1. Buscar cuenta existente por discord_id en usuarios
             let usuarioId = null;
             const byDiscord = await db.execute({ sql: "SELECT id FROM usuarios WHERE discord_id = ?", args: [discordId] });
 
             if (byDiscord.rows.length > 0) {
                 usuarioId = Number(byDiscord.rows[0].id);
             } else {
-                // 2. Buscar en ascensos_datos si ya tenía su Discord ID guardado
                 try {
                     const byAscensos = await db.execute({ sql: "SELECT usuario_id FROM ascensos_datos WHERE discord_id = ?", args: [discordId] });
                     if (byAscensos.rows.length > 0) {
@@ -234,7 +228,6 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                 } catch {}
             }
 
-            // 3. Si es el OWNER_DISCORD_ID y aún no estaba vinculado, ligar a la cuenta Jefe existente sin Discord
             if (!usuarioId && esOwner) {
                 const jefeExistente = await db.execute(
                     "SELECT id FROM usuarios WHERE rol = 'jefe' AND (discord_id IS NULL OR discord_id = '') ORDER BY id ASC LIMIT 1"
@@ -267,9 +260,9 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                 if (checkName.rows.length > 0) usernameFinal = `${baseUsername}_${discordId.slice(-4)}`;
 
                 const insertRes = await db.execute({
-                    sql: `INSERT INTO usuarios (nombre, usuario, password, comision_porcentaje, rol, puntos, avatar, discord_id)
-                          VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
-                    args: [displayName, usernameFinal, 'DISCORD_OAUTH', comisionInicial, rolInicial, discordAvatar, discordId]
+                    sql: `INSERT INTO usuarios (nombre, usuario, password, comision_porcentaje, rol, puntos, avatar, discord_id, created_at)
+                          VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+                    args: [displayName, usernameFinal, 'DISCORD_OAUTH', comisionInicial, rolInicial, discordAvatar, discordId, new Date().toISOString()]
                 });
                 usuarioId = Number(insertRes.lastInsertRowid);
                 notificarCambioGlobal('nuevo_usuario');
@@ -286,7 +279,6 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             await sincronizarUsuarioConDiscord(usuarioId, { forzar: true, notificarCambioGlobal })
                 .catch(e => console.error('Aviso sync bot en login:', e.message));
 
-            // Guardar en cookie Y pasar respaldo en el hash (#ae_token=...) para que nunca falle por bloqueo de cookies
             const token = setSessionCookie(req, res, usuarioId);
             res.redirect(`/#ae_token=${encodeURIComponent(token)}`);
         } catch (err) {
@@ -304,11 +296,7 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             await sincronizarUsuarioConDiscord(uid, { forzar: false, notificarCambioGlobal }).catch(() => {});
 
             const result = await db.execute({
-                sql: `SELECT id, nombre, usuario, COALESCE(rol, 'empleado') as rol,
-                             COALESCE(comision_porcentaje, 30) as comision_porcentaje,
-                             COALESCE(puntos, 0) as puntos, avatar, discord_id,
-                             COALESCE(created_at, CURRENT_TIMESTAMP) as created_at
-                      FROM usuarios WHERE id = ?`,
+                sql: "SELECT * FROM usuarios WHERE id = ?",
                 args: [uid]
             });
 
@@ -322,12 +310,12 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                 id: Number(row.id),
                 nombre: row.nombre,
                 usuario: row.usuario,
-                rol: row.rol,
-                comision_porcentaje: Number(row.comision_porcentaje),
+                rol: row.rol || 'empleado',
+                comision_porcentaje: row.comision_porcentaje !== null && row.comision_porcentaje !== undefined ? Number(row.comision_porcentaje) : 30,
                 puntos: Number(row.puntos) || 0,
                 avatar: row.avatar || null,
                 discord_id: row.discord_id || null,
-                created_at: row.created_at
+                created_at: row.created_at || new Date().toISOString()
             };
 
             if (user.discord_id && esOwnerDiscord(user.discord_id) && (user.rol !== 'jefe' || user.comision_porcentaje !== 0)) {
