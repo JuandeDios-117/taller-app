@@ -2,6 +2,9 @@
 // PERFIL, TOP, ALMACÉN, ASCENSOS, ADMIN Y FOTOS DE PIEZAS
 // ==========================================
 
+let plantillaAscensosCache = [];
+let filtroAscensosActivo = 'todos';
+
 // --- SUBIDA DE AVATAR PERSONAL ---
 function subirFotoPerfilTrabajador(event) {
     if (!usuarioActual) return;
@@ -23,7 +26,6 @@ function subirFotoPerfilTrabajador(event) {
     });
 }
 
-// Helper reutilizable para comprimir imágenes (avatares y fotos de piezas)
 function comprimirImagenFile(file, maxDim, calidad, callback) {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -61,11 +63,11 @@ function renderGestorFotosPiezas() {
     const cont = document.getElementById('listaFotosPiezasAdmin');
     if (!cont) return;
 
-    cont.innerHTML = catalogo.filter(p => p.id !== 99).map(p => {
+    cont.innerHTML = catalogo.filter(p => p.id !== 99).map((p, idx) => {
         const imgUrl = piezasImagenes[String(p.id)] || '';
         const esBase64 = imgUrl.startsWith('data:');
         return `
-            <div class="bg-black/75 border border-zinc-800 rounded-2xl p-4 space-y-3 hover:border-cyan-500/40 transition">
+            <div class="stagger-item bg-black/75 border border-zinc-800 rounded-2xl p-4 space-y-3 hover:border-cyan-500/45 transition" style="animation-delay:${Math.min(idx * 25, 350)}ms">
                 <div class="flex items-center gap-3">
                     <div class="pieza-thumb-box">
                         ${imgUrl
@@ -83,7 +85,7 @@ function renderGestorFotosPiezas() {
 
                 <div class="flex gap-1.5">
                     <input type="text" id="inpFotoUrl_${p.id}" value="${esBase64 ? '' : imgUrl}" placeholder="Pegar enlace https://..." class="flex-1 input-dark px-2.5 py-1.5 rounded-lg text-[11px] font-mono">
-                    <button onclick="guardarFotoPiezaUrl(${p.id})" class="bg-cyan-600 hover:bg-cyan-500 text-white font-black px-2.5 py-1.5 rounded-lg text-[11px]">URL</button>
+                    <button onclick="guardarFotoPiezaUrl(${p.id})" class="bg-cyan-600 hover:bg-cyan-500 text-white font-black px-2.5 py-1.5 rounded-lg text-[11px] transition">URL</button>
                 </div>
 
                 <div class="flex items-center gap-2">
@@ -199,18 +201,22 @@ async function sincronizarMiDiscord() {
     const res = await fetch(`/api/usuarios/${usuarioActual.id}/sincronizar-discord`, { method: 'POST' });
     const data = await res.json();
     if (res.ok) {
-        const me = await (await fetch('/api/auth/me')).json();
+        const me = await (await fetch('/api/auth/me', {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: typeof getAuthHeaders === 'function' ? getAuthHeaders() : {}
+        })).json();
         if (me.user) usuarioActual = me.user;
         actualizarVistaUsuario();
         cargarHistorial();
-        mostrarAviso('Perfil Sincronizado', data.message);
+        mostrarAviso('Perfil Sincronizado', 'Se actualizó tu nombre y foto desde Discord conservando tu rango actual.');
     } else {
         mostrarAviso('Error de Sincronización', data.error, true);
     }
 }
 
 async function sincronizarTodosDiscord() {
-    if (!confirm('¿Sincronizar apodos, fotos y rangos de TODOS los trabajadores vinculados desde tu servidor de Discord?')) return;
+    if (!confirm('¿Sincronizar nombres y fotos de TODOS los trabajadores vinculados desde Discord? (Los rangos de la página NO se modifican)')) return;
     const res = await fetch('/api/discord/sincronizar-todos', { method: 'POST' });
     const data = await res.json();
     if (res.ok) {
@@ -224,10 +230,68 @@ async function sincronizarTodosDiscord() {
 }
 
 // ==========================================
-// ASCENSOS Y CONFIG DISCORD
+// PANEL DE ASCENSOS REDISEÑADO (KPIs + FILTROS + ANIMACIONES)
 // ==========================================
 function togglePanelConfigDiscord() {
     document.getElementById('panelConfigDiscord').classList.toggle('hidden');
+}
+
+function cambiarFiltroAscensos(filtro) {
+    filtroAscensosActivo = filtro;
+    ['todos', 'pendientes', 'activos', 'ausencias'].forEach(f => {
+        const btn = document.getElementById(`filtroAsc_${f}`);
+        if (btn) btn.classList.toggle('active', f === filtro);
+    });
+    filtrarTablaAscensos();
+}
+
+function filtrarTablaAscensos() {
+    const query = (document.getElementById('inpBuscarAscensos')?.value || '').trim().toLowerCase();
+
+    const filtrados = plantillaAscensosCache.filter(u => {
+        const claveActual = obtenerClaveRango(u.rol, u.comision_porcentaje);
+        const clavePostular = (u.rango_postular && RANGOS_JERARQUIA[u.rango_postular]) ? u.rango_postular : claveActual;
+        const estado = u.estado_laboral === 'Ausencia' ? 'Ausencia' : 'Activo';
+
+        if (filtroAscensosActivo === 'pendientes' && clavePostular === claveActual) return false;
+        if (filtroAscensosActivo === 'activos' && estado !== 'Activo') return false;
+        if (filtroAscensosActivo === 'ausencias' && estado !== 'Ausencia') return false;
+
+        if (query) {
+            const matchNombre = (u.nombre || '').toLowerCase().includes(query);
+            const matchUser = (u.usuario || '').toLowerCase().includes(query);
+            const matchDiscord = (u.discord_id || '').toLowerCase().includes(query);
+            if (!matchNombre && !matchUser && !matchDiscord) return false;
+        }
+        return true;
+    });
+
+    renderizarTablaModeloAscensos(filtrados);
+}
+
+function actualizarKPIsAscensos(lista) {
+    let promos = 0, ajustesBajas = 0, activos = 0, ausencias = 0;
+
+    lista.forEach(u => {
+        const claveActual = obtenerClaveRango(u.rol, u.comision_porcentaje);
+        const clavePostular = (u.rango_postular && RANGOS_JERARQUIA[u.rango_postular]) ? u.rango_postular : claveActual;
+        const pesoAct = RANGOS_JERARQUIA[claveActual]?.orden ?? 1;
+        const pesoPost = RANGOS_JERARQUIA[clavePostular]?.orden ?? 1;
+
+        if (clavePostular !== claveActual) {
+            if (clavePostular === 'ciudadano' || pesoPost < pesoAct) ajustesBajas++;
+            else if (pesoPost > pesoAct) promos++;
+        }
+        if (u.estado_laboral === 'Ausencia') ausencias++;
+        else activos++;
+    });
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+    setTxt('kpiAscTotal', lista.length);
+    setTxt('kpiAscPromos', promos);
+    setTxt('kpiAscAjustesBajas', ajustesBajas);
+    setTxt('kpiAscActivos', activos);
+    setTxt('kpiAscAusencias', `${ausencias} ${ausencias === 1 ? 'ausencia' : 'ausencias'}`);
 }
 
 async function cargarSeccionAscensos() {
@@ -245,12 +309,14 @@ async function cargarSeccionAscensos() {
         let lista = resPlantilla.ok ? await resPlantilla.json() : [];
         if (!Array.isArray(lista)) lista = [];
 
-        const ordenados = [...lista].sort((a, b) => {
+        plantillaAscensosCache = [...lista].sort((a, b) => {
             const pesoA = RANGOS_JERARQUIA[obtenerClaveRango(a.rol, a.comision_porcentaje)]?.orden ?? 1;
             const pesoB = RANGOS_JERARQUIA[obtenerClaveRango(b.rol, b.comision_porcentaje)]?.orden ?? 1;
             return pesoB !== pesoA ? pesoB - pesoA : a.id - b.id;
         });
-        renderizarTablaModeloAscensos(ordenados);
+
+        actualizarKPIsAscensos(plantillaAscensosCache);
+        filtrarTablaAscensos();
     } catch {}
 }
 
@@ -264,42 +330,82 @@ function renderizarTablaModeloAscensos(usuariosOrdenados) {
     const tbody = document.getElementById('tbodyModeloAscensos');
     if (!tbody) return;
     if (!usuariosOrdenados.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-zinc-500 italic">No hay trabajadores registrados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-xs text-zinc-500 italic">No hay trabajadores que coincidan con este filtro.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = usuariosOrdenados.map((u, idx) => {
         const claveActual = obtenerClaveRango(u.rol, u.comision_porcentaje);
         const clavePostular = (u.rango_postular && RANGOS_JERARQUIA[u.rango_postular]) ? u.rango_postular : claveActual;
+        const pesoAct = RANGOS_JERARQUIA[claveActual]?.orden ?? 1;
+        const pesoPost = RANGOS_JERARQUIA[clavePostular]?.orden ?? 1;
         const estado = u.estado_laboral === 'Ausencia' ? 'Ausencia' : 'Activo';
-        const hayCambio = clavePostular !== claveActual;
+        const estaOnline = usuariosOnlineSet.has(Number(u.id));
+
+        let rowClass = '';
+        let badgeMov = '<span class="text-[10px] text-zinc-500 font-bold">✓ Sin cambio</span>';
+        let postSelectColor = RANGOS_JERARQUIA[clavePostular]?.colorTexto || 'text-cyan-300';
+
+        if (clavePostular === 'ciudadano') {
+            rowClass = 'row-baja';
+            postSelectColor = 'text-rose-400';
+            badgeMov = '<span class="inline-flex items-center gap-1 text-[10px] font-black uppercase bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">🚪 Baja Taller</span>';
+        } else if (pesoPost > pesoAct) {
+            rowClass = 'row-ascenso';
+            postSelectColor = 'text-emerald-300';
+            badgeMov = '<span class="inline-flex items-center gap-1 text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full"><span class="arrow-anim">🚀</span> Ascenso</span>';
+        } else if (pesoPost < pesoAct) {
+            rowClass = 'row-ajuste';
+            postSelectColor = 'text-amber-300';
+            badgeMov = '<span class="inline-flex items-center gap-1 text-[10px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">📉 Ajuste</span>';
+        }
+
+        const numColor = idx === 0 ? 'text-amber-300 bg-amber-500/15 border-amber-500/40'
+            : idx === 1 ? 'text-zinc-200 bg-zinc-500/15 border-zinc-400/30'
+            : idx === 2 ? 'text-orange-300 bg-orange-500/15 border-orange-500/30'
+            : 'text-zinc-400 bg-black/50 border-zinc-800';
 
         return `
-            <tr class="tabla-ascensos-row ${hayCambio ? 'bg-purple-950/20' : ''}">
-                <td class="py-4 px-5 text-xs font-mono text-zinc-400 font-bold">${idx + 1}</td>
-                <td class="py-4 px-5">
-                    <input type="text" id="asc_discord_${u.id}" value="${u.discord_id || ''}" placeholder="Pegar Discord ID..." onchange="guardarFilaAscenso(${u.id})"
-                        class="bg-transparent border border-transparent hover:border-purple-500/40 focus:border-purple-400 focus:bg-[#120e1f] rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-300 w-44 outline-none" />
+            <tr class="tabla-ascensos-row stagger-item ${rowClass}" style="animation-delay:${Math.min(idx * 28, 420)}ms">
+                <td class="py-4 px-5 text-center">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg border text-xs font-mono font-black ${numColor}">
+                        ${idx + 1}
+                    </span>
                 </td>
                 <td class="py-4 px-5">
-                    <div class="font-black text-white text-sm flex items-center gap-2">
-                        <img src="${u.avatar || '/logo.png'}" onerror="this.src='/logo.png'" class="w-6 h-6 rounded-full object-cover" />
-                        <span>${u.nombre}</span>
-                        ${hayCambio ? '<span class="text-[9px] bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 px-1.5 py-0.5 rounded uppercase">Pendiente</span>' : ''}
+                    <div class="flex items-center gap-3">
+                        <div class="relative shrink-0">
+                            <img src="${u.avatar || '/logo.png'}" onerror="this.src='/logo.png'" class="w-10 h-10 rounded-full object-cover avatar-clean border border-white/10" />
+                            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#080a10] ${estaOnline ? 'bg-emerald-400 shadow-[0_0_8px_#10b981]' : 'bg-zinc-600'}" title="${estaOnline ? 'En línea' : 'Desconectado'}"></span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-black text-white text-sm tracking-wide truncate">${u.nombre}</div>
+                            <div class="text-[11px] text-zinc-500 font-medium">@${u.usuario}</div>
+                        </div>
                     </div>
                 </td>
                 <td class="py-4 px-5">
-                    <select id="asc_actual_${u.id}" onchange="guardarFilaAscenso(${u.id}, true)" class="select-rango-minimal ${RANGOS_JERARQUIA[claveActual]?.colorTexto || 'text-purple-300'}">
+                    <input type="text" id="asc_discord_${u.id}" value="${u.discord_id || ''}" placeholder="Pegar Discord ID..." onchange="guardarFilaAscenso(${u.id})"
+                        class="input-dark rounded-xl px-3 py-1.5 text-xs font-mono text-indigo-300 w-44" />
+                </td>
+                <td class="py-4 px-5">
+                    <select id="asc_actual_${u.id}" onchange="guardarFilaAscenso(${u.id}, true)" class="select-rango-minimal ${RANGOS_JERARQUIA[claveActual]?.colorTexto || 'text-cyan-300'}">
                         ${generarOpcionesSelectRango(claveActual, false)}
                     </select>
                 </td>
                 <td class="py-4 px-5">
-                    <select id="asc_postular_${u.id}" onchange="guardarFilaAscenso(${u.id})" class="select-rango-minimal ${hayCambio ? 'text-pink-400 underline' : (RANGOS_JERARQUIA[clavePostular]?.colorTexto || 'text-pink-400')}">
-                        ${generarOpcionesSelectRango(clavePostular, true)}
-                    </select>
+                    <div class="flex flex-col items-start gap-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="text-cyan-400/70 text-xs font-black ${clavePostular !== claveActual ? 'arrow-anim' : ''}">➜</span>
+                            <select id="asc_postular_${u.id}" onchange="guardarFilaAscenso(${u.id})" class="select-rango-minimal ${postSelectColor}">
+                                ${generarOpcionesSelectRango(clavePostular, true)}
+                            </select>
+                        </div>
+                        <div class="pl-5">${badgeMov}</div>
+                    </div>
                 </td>
                 <td class="py-4 px-5 text-center">
-                    <select id="asc_estado_${u.id}" onchange="guardarFilaAscenso(${u.id})" class="px-3.5 py-1.5 rounded-full text-xs font-black cursor-pointer outline-none ${estado === 'Activo' ? 'pill-estado-activo' : 'pill-estado-ausencia'}">
+                    <select id="asc_estado_${u.id}" onchange="guardarFilaAscenso(${u.id})" class="px-3.5 py-1.5 rounded-full text-xs font-black cursor-pointer outline-none transition ${estado === 'Activo' ? 'pill-estado-activo' : 'pill-estado-ausencia'}">
                         <option value="Activo" class="bg-[#0b0c12] text-emerald-400" ${estado === 'Activo' ? 'selected' : ''}>🟢 Activo</option>
                         <option value="Ausencia" class="bg-[#0b0c12] text-yellow-400" ${estado === 'Ausencia' ? 'selected' : ''}>🟡 Ausencia</option>
                     </select>
@@ -347,6 +453,7 @@ async function aplicarAscensosManualmenteAhora() {
     });
     const data = await res.json();
     if (res.ok) {
+        if (typeof confetti === 'function') confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
         const msgW = data.webhook?.enviado ? '✅ Anuncio publicado en Discord.' : `⚠️ Nota Discord: ${data.webhook?.razon || 'Verifica el Webhook'}`;
         mostrarAviso('Cambios Procesados', `${data.message}\n\n${msgW}`);
         cargarSeccionAscensos();
@@ -376,10 +483,10 @@ async function cargarAlmacen() {
             container.innerHTML = `<p class="text-xs text-zinc-500 italic">No hay movimientos registrados.</p>`;
             return;
         }
-        container.innerHTML = data.movimientos.map(m => {
+        container.innerHTML = data.movimientos.map((m, idx) => {
             const esIngreso = m.tipo === 'ingreso_capital';
             return `
-                <div class="flex justify-between items-center bg-black/70 p-3.5 rounded-xl border border-zinc-800 text-xs">
+                <div class="stagger-item flex justify-between items-center bg-black/70 p-3.5 rounded-xl border border-zinc-800 text-xs" style="animation-delay:${Math.min(idx * 25, 300)}ms">
                     <div>
                         <div class="font-bold text-white">${m.descripcion}</div>
                         <div class="text-[10px] text-zinc-500 mt-0.5">Por: <strong>${m.usuario_nombre}</strong> · ${formatearFechaConZona(m.fecha)}</div>
@@ -451,7 +558,7 @@ async function cargarHistorial() {
 
         container.innerHTML = facturas.length === 0
             ? `<p class="text-xs text-zinc-500 italic">Aún no has realizado ventas en esta semana.</p>`
-            : facturas.map(f => {
+            : facturas.map((f, idx) => {
                 totalVendido += f.total_cliente;
                 if (f.estado_pago === 'pendiente') totalComision += f.comision_empleado;
                 let itemsHTML = '';
@@ -469,7 +576,7 @@ async function cargarHistorial() {
                     } catch {}
                 }
                 return `
-                    <div class="bg-black/70 p-4 rounded-xl border border-zinc-800 space-y-3">
+                    <div class="stagger-item bg-black/70 p-4 rounded-xl border border-zinc-800 space-y-3" style="animation-delay:${Math.min(idx * 25, 300)}ms">
                         <div class="flex justify-between items-center">
                             <div><span class="font-bold text-white text-sm">Trabajador: ${usuarioActual.nombre}</span><span class="text-xs text-zinc-400 ml-2 font-mono">(${formatearFechaConZona(f.fecha)})</span></div>
                             <div class="text-right"><div class="text-xl font-black text-white">$${f.total_cliente.toLocaleString()}</div><div class="text-xs text-zinc-400">Total Vendido</div></div>
@@ -498,12 +605,11 @@ async function cargarHistorial() {
         document.getElementById('barraProgresoXPPerfil').style.width = `${stats.porcentaje}%`;
         document.getElementById('lblPerfilRacha').innerText = `${racha} ${racha === 1 ? 'día activo' : 'días activos'}`;
 
-        // Estado de vinculación Discord en el perfil
         const estadoDisc = document.getElementById('lblPerfilDiscordEstado');
         const btnDisc = document.getElementById('contenedorBtnDiscordPerfil');
         if (usuarioActual.discord_id) {
             estadoDisc.innerHTML = `<span class="text-indigo-400 font-bold">· 🔗 Discord conectado (${usuarioActual.discord_id})</span>`;
-            btnDisc.innerHTML = `<button onclick="sincronizarMiDiscord()" class="btn-discord px-3 py-1.5 rounded-lg text-[11px] uppercase">🔄 Actualizar Apodo y Rango desde Discord</button>`;
+            btnDisc.innerHTML = `<button onclick="sincronizarMiDiscord()" class="btn-discord px-3 py-1.5 rounded-lg text-[11px] uppercase">🔄 Actualizar Nombre y Foto desde Discord</button>`;
         } else {
             estadoDisc.innerHTML = `<span class="text-zinc-500">· Discord sin vincular</span>`;
             btnDisc.innerHTML = `<a href="/auth/discord?link=1" class="btn-discord px-3 py-1.5 rounded-lg text-[11px] uppercase inline-block">🔗 Vincular mi Discord</a>`;
@@ -511,8 +617,8 @@ async function cargarHistorial() {
 
         const medallas = generarMedallas(facturas, totalVendido, usuarioActual.id);
         document.getElementById('perfilRibbonBar').innerHTML = generarRibbonBarHTML(medallas);
-        document.getElementById('contenedorMedallasPerfil').innerHTML = medallas.map(m => `
-            <div class="p-4 rounded-xl border-2 ${m.activa ? `bg-zinc-900/95 ${m.colorBorde} shadow-xl` : 'bg-zinc-950/40 border-zinc-800/60 opacity-30'} flex items-center gap-3.5">
+        document.getElementById('contenedorMedallasPerfil').innerHTML = medallas.map((m, idx) => `
+            <div class="stagger-item p-4 rounded-xl border-2 ${m.activa ? `bg-zinc-900/95 ${m.colorBorde} shadow-xl` : 'bg-zinc-950/40 border-zinc-800/60 opacity-30'} flex items-center gap-3.5 transition hover:scale-[1.02]" style="animation-delay:${idx * 35}ms">
                 <span class="text-3xl">${m.icon}</span>
                 <div>
                     <div class="text-xs font-black ${m.activa ? 'text-white' : 'text-zinc-500'} uppercase">${m.titulo}</div>
@@ -543,7 +649,7 @@ async function cargarTop() {
             const medallas = generarMedallas([], item.total_vendido, item.id);
 
             return `
-                <div class="flex flex-wrap justify-between items-center bg-black/70 p-4 rounded-xl border border-zinc-800 gap-4 hover:border-zinc-700 transition">
+                <div class="stagger-item flex flex-wrap justify-between items-center bg-black/70 p-4 rounded-2xl border border-zinc-800 gap-4 hover:border-cyan-500/35 hover:translate-y-[-2px] transition" style="animation-delay:${Math.min(idx * 40, 400)}ms">
                     <div class="flex items-center gap-3.5">
                         <span class="text-xs font-black bg-zinc-900 px-3 py-2 rounded-xl text-yellow-400 border border-yellow-500/30">${insignias[idx] || `PUESTO #${idx + 1}`}</span>
                         <div class="shrink-0">${renderLolAvatar(item.avatar || obtenerAvatarTrabajador(item.id), stats.nivel, 58)}</div>
@@ -618,7 +724,7 @@ async function cargarGestionAdmin() {
                 const nombreEsc = (u.nombre || '').replace(/'/g, "\\'");
 
                 return `
-                    <tr class="hover:bg-zinc-900/40 transition">
+                    <tr class="hover:bg-cyan-500/5 transition">
                         <td class="p-3">
                             <div class="flex items-center gap-2">
                                 <span class="w-2 h-2 rounded-full shrink-0 ${estaOnline ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-600'}"></span>
@@ -632,8 +738,8 @@ async function cargarGestionAdmin() {
                         <td class="p-3">
                             <div class="flex items-center gap-1">
                                 <input type="text" id="inputDiscordId-${u.id}" value="${u.discord_id || ''}" placeholder="Pegar Discord ID" class="w-36 input-dark px-2 py-1 rounded-lg text-[11px] font-mono text-indigo-300" />
-                                <button onclick="vincularDiscordUsuario(${u.id})" title="Vincular Discord ID a esta cuenta" class="bg-indigo-600 hover:bg-indigo-500 text-white font-black px-2 py-1 rounded-lg text-[11px]">🔗</button>
-                                ${u.discord_id ? `<button onclick="sincronizarUsuarioDiscordAdmin(${u.id})" title="Traer apodo, foto y rango desde Discord" class="bg-zinc-800 hover:bg-zinc-700 text-indigo-300 border border-indigo-500/40 font-black px-2 py-1 rounded-lg text-[11px]">🔄</button>` : ''}
+                                <button onclick="vincularDiscordUsuario(${u.id})" title="Vincular Discord ID a esta cuenta" class="bg-indigo-600 hover:bg-indigo-500 text-white font-black px-2 py-1 rounded-lg text-[11px] transition">🔗</button>
+                                ${u.discord_id ? `<button onclick="sincronizarUsuarioDiscordAdmin(${u.id})" title="Sincronizar nombre y foto desde Discord" class="bg-zinc-800 hover:bg-zinc-700 text-indigo-300 border border-indigo-500/40 font-black px-2 py-1 rounded-lg text-[11px] transition">🔄</button>` : ''}
                             </div>
                         </td>
                         <td class="p-3">
@@ -670,7 +776,7 @@ async function cargarGestionAdmin() {
                         </td>
                         <td class="p-3 text-right space-x-1 whitespace-nowrap">
                             <button onclick="guardarCambiosUsuario(${u.id})" class="btn-ae-action text-xs px-3 py-1.5 rounded-xl">Guardar</button>
-                            ${u.id !== usuarioActual.id ? `<button onclick="eliminarCuentaUsuario(${u.id}, '${nombreEsc}')" class="bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white font-bold text-xs px-2.5 py-1.5 rounded-xl border border-rose-500/30">🗑️</button>` : ''}
+                            ${u.id !== usuarioActual.id ? `<button onclick="eliminarCuentaUsuario(${u.id}, '${nombreEsc}')" class="bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white font-bold text-xs px-2.5 py-1.5 rounded-xl border border-rose-500/30 transition">🗑️</button>` : ''}
                         </td>
                     </tr>
                 `;
@@ -788,7 +894,7 @@ function filtrarHistorialAdmin() {
         return;
     }
 
-    container.innerHTML = filtradas.map(f => {
+    container.innerHTML = filtradas.map((f, idx) => {
         let itemsHTML = '';
         if (f.items_json) {
             try {
@@ -801,7 +907,7 @@ function filtrarHistorialAdmin() {
         const cliEsc = (f.cliente || '').replace(/'/g, "\\'");
         const trabEsc = (f.trabajador_nombre || '').replace(/'/g, "\\'");
         return `
-            <div class="bg-black/70 p-4 rounded-xl border border-zinc-800 space-y-3">
+            <div class="stagger-item bg-black/70 p-4 rounded-xl border border-zinc-800 space-y-3" style="animation-delay:${Math.min(idx * 25, 300)}ms">
                 <div class="flex justify-between items-center">
                     <div class="flex items-center gap-2">
                         <img src="${f.trabajador_avatar || obtenerAvatarTrabajador(f.usuario_id)}" onerror="this.src='/logo.png'" class="w-7 h-7 rounded-full object-cover" />
@@ -816,8 +922,8 @@ function filtrarHistorialAdmin() {
                 <div class="flex flex-wrap justify-between items-center text-xs gap-2">
                     <span>Cliente: <strong class="text-zinc-200">${f.cliente}</strong> ${f.descuento_porcentaje > 0 ? `<span class="ml-2 text-rose-400 font-bold">Desc: ${f.descuento_porcentaje}%</span>` : ''}</span>
                     <div class="flex gap-2">
-                        <button onclick="abrirModalTransferir(${f.id}, '${cliEsc}', '${trabEsc}')" class="bg-zinc-900 hover:bg-zinc-800 text-cyan-300 font-bold px-3 py-1.5 rounded-lg border border-zinc-700">🔁 Transferir</button>
-                        <button onclick="eliminarFactura(${f.id})" class="bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white font-bold px-3 py-1.5 rounded-lg border border-rose-500/30">🗑️ Eliminar</button>
+                        <button onclick="abrirModalTransferir(${f.id}, '${cliEsc}', '${trabEsc}')" class="bg-zinc-900 hover:bg-zinc-800 text-cyan-300 font-bold px-3 py-1.5 rounded-lg border border-zinc-700 transition">🔁 Transferir</button>
+                        <button onclick="eliminarFactura(${f.id})" class="bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white font-bold px-3 py-1.5 rounded-lg border border-rose-500/30 transition">🗑️ Eliminar</button>
                     </div>
                 </div>
                 ${itemsHTML}
@@ -834,18 +940,18 @@ async function cargarPedidosAdmin() {
             container.innerHTML = '<p class="text-xs text-zinc-500 italic">No hay pedidos pendientes.</p>';
             return;
         }
-        container.innerHTML = pedidos.map(p => {
+        container.innerHTML = pedidos.map((p, idx) => {
             const pend = p.estado === 'pendiente';
             return `
-                <div class="bg-black/80 p-3 rounded-xl border ${pend ? 'border-fuchsia-500/40' : 'border-zinc-800'} flex justify-between items-center">
+                <div class="stagger-item bg-black/80 p-3 rounded-xl border ${pend ? 'border-fuchsia-500/40' : 'border-zinc-800'} flex justify-between items-center" style="animation-delay:${Math.min(idx * 25, 250)}ms">
                     <div>
                         <div class="font-black text-white text-sm">🎁 ${p.item_nombre}</div>
                         <div class="text-xs text-zinc-400 mt-1">Por: <strong class="text-cyan-300">${p.trabajador_nombre}</strong> • <strong class="text-fuchsia-400">🪙 ${p.costo_puntos} Pts</strong></div>
                     </div>
                     ${pend
                         ? `<div class="flex gap-2">
-                               <button onclick="cambiarEstadoPedido(${p.id}, 'aprobado')" class="bg-emerald-500 hover:bg-emerald-400 text-black px-3 py-1 rounded text-xs font-black">✓ Entregar</button>
-                               <button onclick="cambiarEstadoPedido(${p.id}, 'rechazado')" class="bg-rose-500 hover:bg-rose-400 text-black px-3 py-1 rounded text-xs font-black">✗ Rechazar</button>
+                               <button onclick="cambiarEstadoPedido(${p.id}, 'aprobado')" class="bg-emerald-500 hover:bg-emerald-400 text-black px-3 py-1 rounded text-xs font-black transition">✓ Entregar</button>
+                               <button onclick="cambiarEstadoPedido(${p.id}, 'rechazado')" class="bg-rose-500 hover:bg-rose-400 text-black px-3 py-1 rounded text-xs font-black transition">✗ Rechazar</button>
                            </div>`
                         : `<div class="text-xs font-black uppercase ${p.estado === 'aprobado' ? 'text-emerald-400' : 'text-rose-400'}">${p.estado}</div>`}
                 </div>

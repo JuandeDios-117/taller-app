@@ -67,17 +67,18 @@ async function obtenerMiembroServidorDiscord(discordId, configMap) {
         }
 
         const member = await res.json();
+        const apodoServidor = (member.nick || member.user?.global_name || member.user?.username || '').trim();
         const avatarUrl = construirAvatarMiembro(guildId, idLimpio, member);
 
-        return { ok: true, discord_id: idLimpio, avatar: avatarUrl };
+        return { ok: true, discord_id: idLimpio, apodo: apodoServidor, avatar: avatarUrl };
     } catch (err) {
         return { ok: false, razon: err.message };
     }
 }
 
 /**
- * Sincroniza ÚNICAMENTE la foto de perfil y el Discord ID.
- * Respeta siempre el nombre, rango y comisión configurados en la página web.
+ * Sincroniza el NOMBRE (apodo de Discord) y la FOTO DE PERFIL.
+ * Respeta siempre el rango y comisión configurados en la página web.
  */
 async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
     const uid = Number(usuarioId);
@@ -130,18 +131,19 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
 
     ultimaSincronizacion.set(uid, Date.now());
 
-    // Solo actualiza foto de perfil (y protege rol Jefe si es OWNER_DISCORD_ID); jamás toca nombre ni rangos de la web
+    // Actualiza nombre de Discord + foto, conservando los rangos/comisiones actuales de la página
+    const nuevoNombre = miembro.apodo || u.nombre;
     const nuevoAvatar = miembro.avatar || u.avatar;
 
     if (esOwner) {
         await db.execute({
-            sql: "UPDATE usuarios SET avatar = ?, discord_id = ?, rol = 'jefe', comision_porcentaje = 0 WHERE id = ?",
-            args: [nuevoAvatar, discordId, uid]
+            sql: "UPDATE usuarios SET nombre = ?, avatar = ?, discord_id = ?, rol = 'jefe', comision_porcentaje = 0 WHERE id = ?",
+            args: [nuevoNombre, nuevoAvatar, discordId, uid]
         });
     } else {
         await db.execute({
-            sql: "UPDATE usuarios SET avatar = ?, discord_id = ? WHERE id = ?",
-            args: [nuevoAvatar, discordId, uid]
+            sql: "UPDATE usuarios SET nombre = ?, avatar = ?, discord_id = ? WHERE id = ?",
+            args: [nuevoNombre, nuevoAvatar, discordId, uid]
         });
     }
 
@@ -161,7 +163,7 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
     if (typeof notificarCambioGlobal === 'function') {
         notificarCambioGlobal('usuario_modificado', {
             usuario_id: uid,
-            nombre: u.nombre,
+            nombre: nuevoNombre,
             avatar: nuevoAvatar,
             comision_porcentaje: nuevaComision,
             rol: nuevoRol,
@@ -169,12 +171,13 @@ async function sincronizarUsuarioConDiscord(usuarioId, opciones = {}) {
         });
         notificarCambioGlobal('avatar_actualizado');
         notificarCambioGlobal('top_actualizado');
+        notificarCambioGlobal('ascensos_actualizados');
     }
 
     return {
         ok: true,
         usuario_id: uid,
-        nombre: u.nombre,
+        nombre: nuevoNombre,
         avatar: nuevoAvatar,
         rango_detectado: claveFinal,
         rol: nuevoRol,
