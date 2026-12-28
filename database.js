@@ -23,12 +23,14 @@ async function initDB() {
             rol TEXT DEFAULT 'empleado'
         )`);
 
-        // Comprobación y creación automática de la columna created_at
-        try {
-            await client.execute(`ALTER TABLE usuarios ADD COLUMN created_at DATETIME DEFAULT CURRENT_TIMESTAMP`);
-            console.log("Columna created_at agregada con éxito.");
-        } catch (e) {
-            // Ya existía la columna
+        const columnasExtra = [
+            "ALTER TABLE usuarios ADD COLUMN created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+            "ALTER TABLE usuarios ADD COLUMN puntos INTEGER DEFAULT 0",
+            "ALTER TABLE usuarios ADD COLUMN avatar TEXT",
+            "ALTER TABLE usuarios ADD COLUMN discord_id TEXT"
+        ];
+        for (const sql of columnasExtra) {
+            try { await client.execute(sql); } catch (e) {}
         }
 
         await client.execute(`CREATE TABLE IF NOT EXISTS facturas (
@@ -62,7 +64,23 @@ async function initDB() {
             fecha DATETIME DEFAULT CURRENT_TIMESTAMP
         )`);
 
-        // TABLAS NUEVAS INDEPENDIENTES (No alteran la tabla usuarios original)
+        await client.execute(`CREATE TABLE IF NOT EXISTS convenios_facciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            faccion TEXT UNIQUE NOT NULL,
+            porcentaje INTEGER NOT NULL,
+            usuario_nombre TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )`);
+
+        await client.execute(`CREATE TABLE IF NOT EXISTS pedidos_puntos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            item_nombre TEXT NOT NULL,
+            costo_puntos INTEGER NOT NULL,
+            estado TEXT DEFAULT 'pendiente',
+            fecha DATETIME DEFAULT CURRENT_TIMESTAMP
+        )`);
+
         await client.execute(`CREATE TABLE IF NOT EXISTS discord_config (
             clave TEXT PRIMARY KEY,
             valor TEXT
@@ -75,14 +93,22 @@ async function initDB() {
             estado_laboral TEXT DEFAULT 'Activo'
         )`);
 
+        // NUEVA TABLA: Imágenes por pieza/componente del catálogo
+        await client.execute(`CREATE TABLE IF NOT EXISTS piezas_imagenes (
+            pieza_id INTEGER PRIMARY KEY,
+            imagen_url TEXT NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )`);
+
         await client.execute(`CREATE INDEX IF NOT EXISTS idx_facturas_usuario ON facturas(usuario_id)`);
         await client.execute(`CREATE INDEX IF NOT EXISTS idx_facturas_fecha ON facturas(fecha DESC)`);
+        await client.execute(`CREATE INDEX IF NOT EXISTS idx_usuarios_discord ON usuarios(discord_id)`);
 
         const estado = await client.execute("SELECT COUNT(*) as total FROM taller_estado");
-        if (estado.rows[0].total === 0) {
+        if (Number(estado.rows[0].total) === 0) {
             await client.execute("INSERT INTO taller_estado (id, capital, stock_v8, stock_v12) VALUES (1, 0, 0, 0)");
         }
-        console.log("Base de datos y columnas sincronizadas correctamente.");
+        console.log("Base de datos sincronizada correctamente.");
     } catch (err) {
         console.error("Error al inicializar tablas:", err);
     }
