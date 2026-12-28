@@ -56,6 +56,7 @@ function setSessionCookie(req, res, uid) {
         maxAge: SESSION_MAX_AGE_MS,
         path: '/'
     });
+    return token;
 }
 
 function clearSessionCookie(res) {
@@ -63,6 +64,13 @@ function clearSessionCookie(res) {
 }
 
 function getSessionUserId(req) {
+    // 1. Revisar encabezado Authorization (respaldo si el navegador bloquea cookies)
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+        const uidFromHeader = verificarToken(authHeader.slice(7).trim());
+        if (uidFromHeader) return uidFromHeader;
+    }
+    // 2. Revisar cookie HttpOnly
     return verificarToken(parseCookies(req)[SESSION_COOKIE]);
 }
 
@@ -87,10 +95,31 @@ function getRedirectUri(req) {
     return `${proto}://${req.get('host')}/auth/discord/callback`;
 }
 
+function redirigirConError(res, codigo, detalle = '') {
+    const params = new URLSearchParams({ auth_error: codigo });
+    if (detalle) params.set('auth_detail', String(detalle).slice(0, 180));
+    return res.redirect(`/?${params.toString()}`);
+}
+
 function registerAuthRoutes(app, notificarCambioGlobal) {
+    // Ruta de diagnóstico rápido (no expone secretos)
+    app.get('/api/auth/debug', (req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({
+            has_client_id: Boolean((process.env.DISCORD_CLIENT_ID || '').trim()),
+            has_client_secret: Boolean((process.env.DISCORD_CLIENT_SECRET || '').trim()),
+            has_redirect_uri_env: Boolean((process.env.DISCORD_REDIRECT_URI || '').trim()),
+            redirect_uri_activa: getRedirectUri(req),
+            has_owner_id: Boolean((process.env.OWNER_DISCORD_ID || process.env.ADMIN_DISCORD_ID || '').trim()),
+            has_bot_token: Boolean((process.env.DISCORD_BOT_TOKEN || '').trim()),
+            has_guild_id: Boolean((process.env.DISCORD_GUILD_ID || '').trim()),
+            sesion_activa: Boolean(getSessionUserId(req))
+        });
+    });
+
     app.get('/auth/discord', (req, res) => {
         const clientId = (process.env.DISCORD_CLIENT_ID || '').trim();
-        if (!clientId) return res.redirect('/?auth_error=discord_no_configurado');
+        if (!clientId) return redirigirConError(res, 'discord_no_configurado', 'Falta DISCORD_CLIENT_ID en Render');
 
         const params = new URLSearchParams({
             client_id: clientId,
@@ -103,13 +132,13 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
     });
 
     app.get('/auth/discord/callback', async (req, res) => {
-        const { code, state, error } = req.query;
+        const { code, state, error, error_description } = req.query;
         const clientId = (process.env.DISCORD_CLIENT_ID || '').trim();
         const clientSecret = (process.env.DISCORD_CLIENT_SECRET || '').trim();
 
-        if (error) return res.redirect('/?auth_error=discord_cancelado');
-        if (!clientId || !clientSecret) return res.redirect('/?auth_error=discord_no_configurado');
-        if (!code) return res.redirect('/?auth_error=discord_cancelado');
+        if (error) return redirigirConError(res, 'discord_cancelado', error_description || error);
+        if (!clientId || !clientSecret) return redirigirConError(res, 'discord_no_configurado', 'Falta DISCORD_CLIENT_ID o DISCORD_CLIENT_SECRET en Render');
+        if (!code) return redirigirConError(res, 'discord_cancelado', 'Discord no devolvió código de autorización');
 
         try {
             const redirectUri = getRedirectUri(req);
@@ -128,7 +157,7 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             if (!tokenRes.ok) {
                 const errTxt = await tokenRes.text();
                 console.error('Discord token exchange falló:', tokenRes.status, errTxt);
-                return res.redirect('/?auth_error=discord_token');
+                return redirigirConError(res, 'discord_token', `HTTP ${tokenRes.status}: ${errTxt}`);
             }
 
             const tokenData = await tokenRes.json();
@@ -137,8 +166,9 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             });
 
             if (!userRes.ok) {
-                console.error('Discord /users/@me falló:', userRes.status, await userRes.text());
-                return res.redirect('/?auth_error=discord_perfil');
+                const errTxt = await userRes.text();
+                console.error('Discord /users/@me falló:', userRes.status, errTxt);
+                return redirigirConError(res, 'discord_perfil', `HTTP ${userRes.status}: ${errTxt}`);
             }
 
             const discordUser = await userRes.json();
@@ -148,6 +178,9 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             const displayName = (discordUser.global_name || discordUser.username || 'Mecánico').trim();
             const baseUsername = (discordUser.username || `user_${discordId.slice(-4)}`).trim().toLowerCase();
 
+            // Asegurar columna discord_id por si la tabla era vieja
+            try { await db.execute("ALTER TABLE usuarios ADD COLUMN discord_id TEXT"); } catch {}
+
             // Vincular cuenta estando ya logueado
             if (state === 'link') {
                 const currentUid = getSessionUserId(req);
@@ -156,7 +189,7 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                         sql: "SELECT id FROM usuarios WHERE discord_id = ? AND id != ?",
                         args: [discordId, currentUid]
                     });
-                    if (otro.rows.length > 0) return res.redirect('/?auth_error=discord_ya_vinculado');
+                    if (otro.rows.length > 0) return redirigirConError(res, 'discord_ya_vinculado');
 
                     if (esOwner) {
                         await db.execute({
@@ -178,8 +211,9 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                         });
                     } catch {}
 
-                    await sincronizarUsuarioConDiscord(currentUid, { forzar: true, notificarCambioGlobal }).catch(e => console.error('Sync bot aviso:', e.message));
-                    return res.redirect('/?discord_linked=1');
+                    await sincronizarUsuarioConDiscord(currentUid, { forzar: true, notificarCambioGlobal }).catch(() => {});
+                    const token = setSessionCookie(req, res, currentUid);
+                    return res.redirect(`/?discord_linked=1#ae_token=${encodeURIComponent(token)}`);
                 }
             }
 
@@ -190,7 +224,7 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             if (byDiscord.rows.length > 0) {
                 usuarioId = Number(byDiscord.rows[0].id);
             } else {
-                // 2. Buscar en ascensos_datos si ya tenía su Discord ID puesto
+                // 2. Buscar en ascensos_datos si ya tenía su Discord ID guardado
                 try {
                     const byAscensos = await db.execute({ sql: "SELECT usuario_id FROM ascensos_datos WHERE discord_id = ?", args: [discordId] });
                     if (byAscensos.rows.length > 0) {
@@ -200,7 +234,7 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                 } catch {}
             }
 
-            // 3. Si es el OWNER_DISCORD_ID y aún no estaba vinculado, buscar la cuenta Jefe existente sin discord_id
+            // 3. Si es el OWNER_DISCORD_ID y aún no estaba vinculado, ligar a la cuenta Jefe existente sin Discord
             if (!usuarioId && esOwner) {
                 const jefeExistente = await db.execute(
                     "SELECT id FROM usuarios WHERE rol = 'jefe' AND (discord_id IS NULL OR discord_id = '') ORDER BY id ASC LIMIT 1"
@@ -249,15 +283,15 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                 });
             } catch {}
 
-            // Sincronizar con el Bot sin bloquear el inicio de sesión si el bot falla
             await sincronizarUsuarioConDiscord(usuarioId, { forzar: true, notificarCambioGlobal })
                 .catch(e => console.error('Aviso sync bot en login:', e.message));
 
-            setSessionCookie(req, res, usuarioId);
-            res.redirect('/');
+            // Guardar en cookie Y pasar respaldo en el hash (#ae_token=...) para que nunca falle por bloqueo de cookies
+            const token = setSessionCookie(req, res, usuarioId);
+            res.redirect(`/#ae_token=${encodeURIComponent(token)}`);
         } catch (err) {
             console.error('Error crítico en callback de Discord:', err);
-            res.redirect('/?auth_error=discord_error');
+            return redirigirConError(res, 'discord_error', err.message);
         }
     });
 
@@ -283,8 +317,20 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
                 return res.json({ authenticated: false, user: null });
             }
 
-            const user = result.rows[0];
-            if (user.discord_id && esOwnerDiscord(user.discord_id) && (user.rol !== 'jefe' || Number(user.comision_porcentaje) !== 0)) {
+            const row = result.rows[0];
+            const user = {
+                id: Number(row.id),
+                nombre: row.nombre,
+                usuario: row.usuario,
+                rol: row.rol,
+                comision_porcentaje: Number(row.comision_porcentaje),
+                puntos: Number(row.puntos) || 0,
+                avatar: row.avatar || null,
+                discord_id: row.discord_id || null,
+                created_at: row.created_at
+            };
+
+            if (user.discord_id && esOwnerDiscord(user.discord_id) && (user.rol !== 'jefe' || user.comision_porcentaje !== 0)) {
                 await db.execute({ sql: "UPDATE usuarios SET rol = 'jefe', comision_porcentaje = 0 WHERE id = ?", args: [uid] });
                 user.rol = 'jefe';
                 user.comision_porcentaje = 0;
@@ -293,7 +339,7 @@ function registerAuthRoutes(app, notificarCambioGlobal) {
             res.json({ authenticated: true, user });
         } catch (err) {
             console.error('Error en /api/auth/me:', err);
-            res.status(500).json({ error: err.message });
+            res.status(500).json({ authenticated: false, error: err.message });
         }
     });
 

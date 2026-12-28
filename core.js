@@ -93,6 +93,11 @@ let usuariosOnlineSet = new Set();
 let piezasImagenes = {};
 let zonaHorariaActiva = localStorage.getItem('ae_timezone') || 'America/Mexico_City';
 
+function getAuthHeaders() {
+    const token = localStorage.getItem('ae_auth_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 (function crearFaviconCircular() {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -103,16 +108,20 @@ let zonaHorariaActiva = localStorage.getItem('ae_timezone') || 'America/Mexico_C
         const ctx = c.getContext("2d");
         ctx.beginPath(); ctx.arc(32, 32, 32, 0, Math.PI * 2, true); ctx.closePath(); ctx.clip();
         ctx.drawImage(img, 0, 0, 64, 64);
-        document.getElementById("dynamic-favicon").href = c.toDataURL("image/png");
+        const fav = document.getElementById("dynamic-favicon");
+        if (fav) fav.href = c.toDataURL("image/png");
     };
 })();
 
 function actualizarRelojesMultiZona() {
     const ahora = new Date();
     const op = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
-    document.getElementById('relojMexico').innerText = ahora.toLocaleTimeString('es-MX', { ...op, timeZone: 'America/Mexico_City' });
-    document.getElementById('relojEspana').innerText = ahora.toLocaleTimeString('es-ES', { ...op, timeZone: 'Europe/Madrid' });
-    document.getElementById('relojArgentina').innerText = ahora.toLocaleTimeString('es-AR', { ...op, timeZone: 'America/Argentina/Buenos_Aires' });
+    const mx = document.getElementById('relojMexico');
+    const es = document.getElementById('relojEspana');
+    const ar = document.getElementById('relojArgentina');
+    if (mx) mx.innerText = ahora.toLocaleTimeString('es-MX', { ...op, timeZone: 'America/Mexico_City' });
+    if (es) es.innerText = ahora.toLocaleTimeString('es-ES', { ...op, timeZone: 'Europe/Madrid' });
+    if (ar) ar.innerText = ahora.toLocaleTimeString('es-AR', { ...op, timeZone: 'America/Argentina/Buenos_Aires' });
 }
 setInterval(actualizarRelojesMultiZona, 1000);
 actualizarRelojesMultiZona();
@@ -395,6 +404,7 @@ function actualizarVistaUsuario() {
 }
 
 async function cerrarSesion() {
+    localStorage.removeItem('ae_auth_token');
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     socket.disconnect();
     socket.connect();
@@ -490,39 +500,63 @@ socket.on('db_update', (data) => {
 });
 
 async function iniciarAplicacion() {
-    await cargarImagenesPiezas();
+    // 1. Capturar token de respaldo del hash (#ae_token=...) al regresar de Discord
+    if (window.location.hash && window.location.hash.includes('ae_token=')) {
+        const hashParams = new URLSearchParams(window.location.hash.slice(1));
+        const tokenHash = hashParams.get('ae_token');
+        if (tokenHash) localStorage.setItem('ae_auth_token', tokenHash);
+    }
 
     const params = new URLSearchParams(window.location.search);
     const authError = params.get('auth_error');
+    const authDetail = params.get('auth_detail');
     const discordLinked = params.get('discord_linked');
 
-    if (authError || discordLinked) {
+    if (authError || discordLinked || window.location.hash) {
         window.history.replaceState({}, document.title, '/');
     }
 
+    await cargarImagenesPiezas();
+
+    let errorMe = null;
     try {
-        const res = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+        const res = await fetch('/api/auth/me', {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: getAuthHeaders()
+        });
         const data = await res.json();
-        if (data.authenticated && data.user) {
+        if (res.ok && data.authenticated && data.user) {
             usuarioActual = data.user;
+        } else if (!res.ok) {
+            errorMe = data.error || `HTTP ${res.status}`;
         }
-    } catch {}
+    } catch (e) {
+        errorMe = e.message;
+    }
 
     actualizarVistaUsuario();
 
     if (discordLinked) {
-        mostrarAviso('Discord Vinculado', 'Tu cuenta quedó vinculada y sincronizada con tu apodo, foto y rango de Discord.');
+        mostrarAviso('Discord Vinculado', 'Tu cuenta quedó vinculada correctamente.');
     } else if (authError) {
         const msgs = {
-            discord_no_configurado: 'Falta DISCORD_CLIENT_ID o DISCORD_CLIENT_SECRET en Render (Environment).',
-            discord_token: 'Discord rechazó el token. Revisa que DISCORD_CLIENT_SECRET sea el secreto de OAuth2 y que DISCORD_REDIRECT_URI coincida exactamente en Render y Discord.',
-            discord_perfil: 'No se pudo leer tu perfil desde Discord. Intenta de nuevo.',
-            discord_ya_vinculado: 'Ese Discord ya está vinculado a otra cuenta. Un Admin puede reasignarlo desde el Panel Admin.',
+            discord_no_configurado: 'Falta DISCORD_CLIENT_ID o DISCORD_CLIENT_SECRET en Render.',
+            discord_token: 'Discord rechazó el código/secreto. Revisa DISCORD_CLIENT_SECRET (el de OAuth2) y DISCORD_REDIRECT_URI.',
+            discord_perfil: 'No se pudo leer tu perfil desde Discord.',
+            discord_ya_vinculado: 'Ese Discord ya está vinculado a otra cuenta.',
             discord_cancelado: 'Se canceló la autorización en Discord.',
-            discord_error: 'Ocurrió un error en el servidor al guardar tu sesión. Revisa la pestaña Logs en Render.'
+            discord_error: 'Error del servidor al guardar tu sesión.'
         };
-        mostrarAviso('Error al iniciar con Discord', msgs[authError] || `Error de Discord (${authError}).`, true);
+        const detalleTxt = authDetail ? `\n\nDetalle exacto: ${authDetail}` : '';
+        mostrarAviso('Error al iniciar con Discord', (msgs[authError] || `Error (${authError})`) + detalleTxt, true);
+    } else if (errorMe) {
+        mostrarAviso('Error de Sesión', `No se pudo comprobar tu sesión: ${errorMe}`, true);
     }
 }
 
-window.addEventListener('DOMContentLoaded', iniciarAplicacion);
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', iniciarAplicacion);
+} else {
+    iniciarAplicacion();
+}
