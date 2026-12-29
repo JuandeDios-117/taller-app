@@ -23,14 +23,13 @@ async function initDB() {
             rol TEXT DEFAULT 'empleado'
         )`);
 
-        // SQLite/Turso no permite DEFAULT CURRENT_TIMESTAMP en ALTER TABLE, por eso se usa TEXT
-        const columnasExtra = [
+        const columnasUsuarios = [
             "ALTER TABLE usuarios ADD COLUMN created_at TEXT",
             "ALTER TABLE usuarios ADD COLUMN puntos INTEGER DEFAULT 0",
             "ALTER TABLE usuarios ADD COLUMN avatar TEXT",
             "ALTER TABLE usuarios ADD COLUMN discord_id TEXT"
         ];
-        for (const sql of columnasExtra) {
+        for (const sql of columnasUsuarios) {
             try { await client.execute(sql); } catch (e) {}
         }
 
@@ -46,8 +45,12 @@ async function initDB() {
             estado_pago TEXT DEFAULT 'pendiente',
             items_json TEXT,
             fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+            archivada INTEGER DEFAULT 0,
             FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
         )`);
+
+        // Para bases de datos ya existentes: agrega la columna archivada sin perder nada
+        try { await client.execute("ALTER TABLE facturas ADD COLUMN archivada INTEGER DEFAULT 0"); } catch (e) {}
 
         await client.execute(`CREATE TABLE IF NOT EXISTS taller_estado (
             id INTEGER PRIMARY KEY,
@@ -102,6 +105,7 @@ async function initDB() {
 
         await client.execute(`CREATE INDEX IF NOT EXISTS idx_facturas_usuario ON facturas(usuario_id)`);
         await client.execute(`CREATE INDEX IF NOT EXISTS idx_facturas_fecha ON facturas(fecha DESC)`);
+        await client.execute(`CREATE INDEX IF NOT EXISTS idx_facturas_archivada ON facturas(archivada)`);
         await client.execute(`CREATE INDEX IF NOT EXISTS idx_usuarios_discord ON usuarios(discord_id)`);
 
         const estado = await client.execute("SELECT COUNT(*) as total FROM taller_estado");

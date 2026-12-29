@@ -7,6 +7,7 @@ const path = require('path');
 const db = require('./database');
 const { registerAuthRoutes, getSessionUserId } = require('./discordAuth');
 const { limpiarId, esOwnerDiscord, sincronizarUsuarioConDiscord } = require('./discordBot');
+const { iniciarBotBuscador, publicarPanelBuscadorEnCanal } = require('./discordBuscador');
 const {
     CATALOGO_RANGOS,
     deducirClaveRango,
@@ -34,8 +35,8 @@ app.use(express.urlencoded({ limit: '12mb', extended: true }));
 // Bloquear acceso público a archivos privados del servidor
 const archivosPrivados = new Set([
     '/server.js', '/database.js', '/discordauth.js', '/discordbot.js',
-    '/discordlogs.js', '/ascensosservice.js', '/package.json',
-    '/package-lock.json', '/taller.db', '/.env'
+    '/discordlogs.js', '/discordbuscador.js', '/ascensosservice.js',
+    '/package.json', '/package-lock.json', '/taller.db', '/.env'
 ]);
 
 app.use((req, res, next) => {
@@ -45,7 +46,6 @@ app.use((req, res, next) => {
     next();
 });
 
-// Caché solo para imágenes; HTML, JS y CSS siempre actualizados al instante
 const staticOptions = {
     maxAge: '1d',
     setHeaders: (res, filePath) => {
@@ -217,12 +217,12 @@ app.post('/api/discord/sincronizar-todos', requireAdmin, async (req, res) => {
     try {
         const resSync = await sincronizarPlantillaDesdeDiscord(notificarCambioGlobal);
         if (!resSync.ok) return res.status(400).json({ error: resSync.razon });
-        res.json({ message: `Sincronización completada en lote: ${resSync.actualizados} trabajador(es) actualizados desde Discord.` });
+        res.json({ message: `Sincronización completada: ${resSync.actualizados} trabajador(es) actualizados desde Discord.` });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==========================================
-// FOTOS DE PIEZAS (CON CACHÉ EN MEMORIA)
+// FOTOS DE PIEZAS (CON CACHÉ)
 // ==========================================
 let cacheImagenesPiezas = null;
 
@@ -264,7 +264,7 @@ app.delete('/api/piezas/:id/imagen', requireAdmin, async (req, res) => {
 });
 
 // ==========================================
-// DISCORD CONFIG, CANALES DEL BOT & ASCENSOS
+// DISCORD CONFIG, CANALES, BUSCADOR & ASCENSOS
 // ==========================================
 app.get('/api/discord/config', requireAdmin, async (req, res) => {
     try {
@@ -294,6 +294,26 @@ app.post('/api/discord/probar-log', requireAdmin, async (req, res) => {
         const resultado = await enviarLogPruebaDiscord(tipo, req.user.nombre);
         if (!resultado.enviado) return res.status(400).json({ error: resultado.razon });
         res.json({ message: `Mensaje de prueba enviado correctamente por el Bot.` });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Publicar el panel interactivo del Buscador de Ventas directamente en un canal de Discord
+app.post('/api/discord/publicar-buscador', requireAdmin, async (req, res) => {
+    try {
+        let canalId = (req.body.canal_id || '').trim();
+        if (canalId) {
+            await db.execute({
+                sql: "INSERT OR REPLACE INTO discord_config (clave, valor) VALUES ('canal_buscador_id', ?)",
+                args: [canalId]
+            });
+        } else {
+            const r = await db.execute("SELECT valor FROM discord_config WHERE clave = 'canal_buscador_id'");
+            canalId = r.rows[0]?.valor || '';
+        }
+
+        const resultado = await publicarPanelBuscadorEnCanal(canalId);
+        if (!resultado.ok) return res.status(400).json({ error: resultado.razon });
+        res.json({ message: 'Panel del Buscador de Ventas publicado en Discord correctamente.' });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -372,7 +392,7 @@ app.post('/api/ascensos/aplicar-ahora', requireAdmin, async (req, res) => {
 });
 
 // ==========================================
-// CONVENIOS (CON CACHÉ) Y ALMACÉN
+// CONVENIOS Y ALMACÉN
 // ==========================================
 let cacheConvenios = null;
 
@@ -507,7 +527,7 @@ app.put('/api/almacen/ajuste-manual', requireAdmin, async (req, res) => {
 });
 
 // ==========================================
-// USUARIOS, FACTURAS, TOP Y TIENDA
+// USUARIOS, FACTURAS, CORTE DOMINICAL, TOP Y TIENDA
 // ==========================================
 app.get('/api/usuarios', requireAdmin, async (req, res) => {
     try { res.json(await obtenerUsuariosBaseSegura()); }
@@ -615,8 +635,8 @@ app.post('/api/facturas', requireAuth, async (req, res) => {
         const clienteFinal = (cliente || 'Cliente General').trim();
 
         const insertRes = await db.execute({
-            sql: `INSERT INTO facturas (usuario_id, cliente, total_cliente, coste_fabrica_total, ganancia_neta, comision_empleado, descuento_porcentaje, items_json, fecha)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            sql: `INSERT INTO facturas (usuario_id, cliente, total_cliente, coste_fabrica_total, ganancia_neta, comision_empleado, descuento_porcentaje, items_json, fecha, archivada)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
             args: [usuario_id, clienteFinal, total_cliente, coste_fabrica_total, ganancia_neta, comision_empleado, pctDescuento, JSON.stringify(itemsDetallados), fechaLocalMx]
         });
 
@@ -685,17 +705,18 @@ app.delete('/api/facturas/:id', requireAdmin, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// CORTE SEMANAL: archiva las facturas (reinicia la web a $0, pero guarda el historial semanal para el Buscador de Discord)
 app.post('/api/admin/reiniciar-semana', requireAdmin, async (req, res) => {
     try {
-        await db.execute("DELETE FROM facturas");
+        await db.execute("UPDATE facturas SET archivada = 1, estado_pago = 'pagado' WHERE COALESCE(archivada, 0) = 0");
         const ascensos = await procesarTablaAscensosEnCorte(req.user.nombre || 'Admin', notificarCambioGlobal);
         await db.execute({
             sql: "INSERT INTO movimientos_capital (tipo, descripcion, monto, usuario_nombre) VALUES ('corte_semanal', ?, 0, ?)",
-            args: [`Reinicio semanal: facturas liquidadas. Ascensos: ${ascensos.aplicados}, Bajas: ${ascensos.eliminados}.`, req.user.nombre || 'Admin']
+            args: [`Corte semanal: facturas archivadas para historial Discord. Ascensos: ${ascensos.aplicados}, Bajas: ${ascensos.eliminados}.`, req.user.nombre || 'Admin']
         });
         notificarCambioGlobal('reinicio_semana');
         notificarCambioGlobal('top_actualizado');
-        res.json({ message: "Semana reiniciada correctamente.", ascensos });
+        res.json({ message: "Corte semanal aplicado. Facturas archivadas para consulta en Discord.", ascensos });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -703,14 +724,22 @@ app.get('/api/mis-facturas/:usuario_id', requireAuth, async (req, res) => {
     const targetId = Number(req.params.usuario_id);
     const esAdmin = req.user.rol === 'admin' || req.user.rol === 'jefe';
     if (!esAdmin && Number(req.user.id) !== targetId) return res.status(403).json({ error: "No puedes ver facturas de otro trabajador." });
-    try { res.json((await db.execute({ sql: "SELECT * FROM facturas WHERE usuario_id = ? ORDER BY fecha DESC LIMIT 60", args: [targetId] })).rows); }
-    catch (err) { res.status(500).json({ error: err.message }); }
+    try {
+        res.json((await db.execute({
+            sql: "SELECT * FROM facturas WHERE usuario_id = ? AND COALESCE(archivada, 0) = 0 ORDER BY fecha DESC LIMIT 60",
+            args: [targetId]
+        })).rows);
+    } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.get('/api/admin/todas-facturas', requireAdmin, async (req, res) => {
     try {
-        res.json((await db.execute(`SELECT f.*, u.nombre as trabajador_nombre, u.usuario as trabajador_usuario, u.avatar as trabajador_avatar
-                                    FROM facturas f JOIN usuarios u ON f.usuario_id = u.id ORDER BY f.fecha DESC LIMIT 80`)).rows);
+        res.json((await db.execute(`
+            SELECT f.*, u.nombre as trabajador_nombre, u.usuario as trabajador_usuario, u.avatar as trabajador_avatar
+            FROM facturas f JOIN usuarios u ON f.usuario_id = u.id
+            WHERE COALESCE(f.archivada, 0) = 0
+            ORDER BY f.fecha DESC LIMIT 80
+        `)).rows);
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -722,7 +751,8 @@ app.get('/api/top-trabajadores', requireAuth, async (req, res) => {
                    COALESCE(u.puntos, 0) as puntos, u.avatar,
                    COUNT(f.id) as total_facturas, COALESCE(SUM(f.total_cliente), 0) as total_vendido,
                    COALESCE(SUM(f.ganancia_neta), 0) as ganancia_generada, COALESCE(SUM(f.comision_empleado), 0) as comision_ganada
-            FROM usuarios u LEFT JOIN facturas f ON u.id = f.usuario_id
+            FROM usuarios u
+            LEFT JOIN facturas f ON u.id = f.usuario_id AND COALESCE(f.archivada, 0) = 0
             GROUP BY u.id ORDER BY ganancia_generada DESC
         `)).rows);
     } catch (err) { res.status(500).json({ error: err.message }); }
@@ -763,4 +793,7 @@ app.put('/api/pedidos-puntos/:id/estado', requireAdmin, async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Servidor ejecutándose en el puerto ${PORT}`));
+server.listen(PORT, () => {
+    console.log(`Servidor ejecutándose en el puerto ${PORT}`);
+    iniciarBotBuscador();
+});

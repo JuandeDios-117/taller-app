@@ -6,7 +6,6 @@ let plantillaAscensosCache = [];
 let filtroAscensosActivo = 'todos';
 let ascensosSincronizadoEnSesion = false;
 
-// --- SUBIDA Y COMPRESIÓN DE IMÁGENES ---
 function comprimirImagenFile(file, maxDim, calidad, callback) {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -77,7 +76,7 @@ function renderGestorFotosPiezas() {
                             : `<span class="text-xl">${p.emoji || '🔧'}</span>`}
                     </div>
                     <div class="min-w-0 flex-1">
-                        <span class="text-[10px] font-bold text-sky-400 uppercase">${p.categoria}</span>
+                        <span class="text-[10px] font-bold text-cyan-400 uppercase">${p.categoria}</span>
                         <h4 class="text-xs font-bold text-white truncate">${p.nombre}</h4>
                         <span class="text-[10px] ${imgUrl ? 'text-emerald-400' : 'text-slate-500'}">${imgUrl ? 'Con imagen' : 'Sin imagen'}</span>
                     </div>
@@ -91,7 +90,7 @@ function renderGestorFotosPiezas() {
                         Subir desde PC
                         <input type="file" accept="image/*" class="hidden" onchange="subirFotoPiezaArchivo(event, ${p.id})">
                     </label>
-                    ${imgUrl ? `<button onclick="eliminarFotoPieza(${p.id})" class="bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Quitar</button>` : ''}
+                    ${imgUrl ? `<button onclick="eliminarFotoPieza(${p.id})" class="bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/35 font-bold px-2.5 py-1.5 rounded-lg text-[11px]">Quitar</button>` : ''}
                 </div>
             </div>
         `;
@@ -146,7 +145,7 @@ async function eliminarFotoPieza(piezaId) {
 }
 
 // ==========================================
-// BOT & CANALES DISCORD (CERO WEBHOOKS)
+// BOT, CANALES & BUSCADOR DE VENTAS EN DISCORD
 // ==========================================
 async function cargarSeccionLogsDiscord() {
     try {
@@ -154,6 +153,7 @@ async function cargarSeccionLogsDiscord() {
         if (!res.ok) return;
         const { config = {} } = await res.json();
         const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+        setVal('inpLogCanalBuscador', config.canal_buscador_id);
         setVal('inpLogCanalVentas', config.log_canal_ventas);
         setVal('inpLogCanalMotores', config.log_canal_motores);
         setVal('inpLogCanalAscensos', config.canal_ascensos_id);
@@ -162,6 +162,7 @@ async function cargarSeccionLogsDiscord() {
 
 async function guardarConfigLogsDiscord() {
     const payload = {
+        canal_buscador_id: (document.getElementById('inpLogCanalBuscador')?.value || '').trim(),
         log_canal_ventas: (document.getElementById('inpLogCanalVentas')?.value || '').trim(),
         log_canal_motores: (document.getElementById('inpLogCanalMotores')?.value || '').trim(),
         canal_ascensos_id: (document.getElementById('inpLogCanalAscensos')?.value || '').trim()
@@ -171,11 +172,21 @@ async function guardarConfigLogsDiscord() {
         body: JSON.stringify(payload)
     });
     if (res.ok) {
-        mostrarAviso('Canales Guardados', 'Los 3 canales del Bot quedaron configurados correctamente.');
+        mostrarAviso('Canales Guardados', 'Todos los canales del Bot quedaron configurados correctamente.');
     } else {
         const d = await res.json().catch(() => ({}));
         mostrarAviso('Error', d.error || 'No se pudieron guardar los canales.', true);
     }
+}
+
+async function guardarConfigLogsDiscordSilent() {
+    const payload = {
+        canal_buscador_id: (document.getElementById('inpLogCanalBuscador')?.value || '').trim(),
+        log_canal_ventas: (document.getElementById('inpLogCanalVentas')?.value || '').trim(),
+        log_canal_motores: (document.getElementById('inpLogCanalMotores')?.value || '').trim(),
+        canal_ascensos_id: (document.getElementById('inpLogCanalAscensos')?.value || '').trim()
+    };
+    await apiFetch('/api/discord/config', { method: 'PUT', body: JSON.stringify(payload) }).catch(() => {});
 }
 
 async function probarLogDiscord(tipo) {
@@ -188,17 +199,31 @@ async function probarLogDiscord(tipo) {
     if (res.ok) {
         mostrarAviso('Prueba Enviada', data.message || 'Revisa tu canal en Discord.');
     } else {
-        mostrarAviso('Error al enviar por Bot', data.error || 'Verifica el ID del canal y que el Bot tenga permiso de Enviar Mensajes y Enlaces.', true);
+        mostrarAviso('Error al enviar por Bot', data.error || 'Verifica el ID del canal y los permisos del Bot.', true);
     }
 }
 
-async function guardarConfigLogsDiscordSilent() {
-    const payload = {
-        log_canal_ventas: (document.getElementById('inpLogCanalVentas')?.value || '').trim(),
-        log_canal_motores: (document.getElementById('inpLogCanalMotores')?.value || '').trim(),
-        canal_ascensos_id: (document.getElementById('inpLogCanalAscensos')?.value || '').trim()
-    };
-    await apiFetch('/api/discord/config', { method: 'PUT', body: JSON.stringify(payload) }).catch(() => {});
+async function publicarBuscadorDiscord() {
+    const canalId = (document.getElementById('inpLogCanalBuscador')?.value || '').trim();
+    if (!canalId) return mostrarAviso('Falta Canal', 'Pega el ID del canal donde quieres poner el Buscador de Ventas.');
+
+    const btn = document.getElementById('btnPublicarBuscador');
+    if (btn) { btn.disabled = true; btn.textContent = 'Publicando...'; }
+
+    try {
+        const res = await apiFetch('/api/discord/publicar-buscador', {
+            method: 'POST',
+            body: JSON.stringify({ canal_id: canalId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+            mostrarAviso('Buscador Publicado', 'El panel interactivo del Buscador de Ventas ya apareció en tu canal de Discord.');
+        } else {
+            mostrarAviso('No se pudo publicar', data.error || 'Revisa que el Bot esté en el canal con permiso de Enviar Mensajes y Enlaces.', true);
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Publicar Panel Buscador en Discord'; }
+    }
 }
 
 // ==========================================
@@ -285,7 +310,7 @@ async function detectarRolesBotAscensos() {
     if (btn) { btn.disabled = true; btn.textContent = 'Detectando...'; }
     try {
         await cargarSeccionAscensos(true);
-        mostrarAviso('Roles Detectados', 'El Bot actualizó automáticamente los nombres, fotos y rangos (En Pruebas → Encargado) desde Discord.');
+        mostrarAviso('Roles Detectados', 'El Bot actualizó nombres, fotos y rangos (En Pruebas → Encargado) desde Discord.');
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Detectar Roles del Bot'; }
     }
@@ -350,7 +375,6 @@ function actualizarKPIsAscensos(lista) {
 
 async function cargarSeccionAscensos(forzarSync = false) {
     try {
-        // Primera apertura en la sesión detecta automáticamente los roles desde el Bot en 1 sola llamada
         const debeSincronizar = forzarSync || !ascensosSincronizadoEnSesion;
         ascensosSincronizadoEnSesion = true;
 
@@ -392,7 +416,7 @@ function renderizarTablaModeloAscensos(usuariosOrdenados) {
     const tbody = document.getElementById('tbodyModeloAscensos');
     if (!tbody) return;
     if (!usuariosOrdenados.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-xs text-slate-500 italic">No hay trabajadores que coincidan con este filtro.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-xs text-slate-400 italic">No hay trabajadores que coincidan con este filtro.</td></tr>`;
         return;
     }
 
@@ -406,38 +430,38 @@ function renderizarTablaModeloAscensos(usuariosOrdenados) {
 
         let rowClass = '';
         let badgeMov = '<span class="text-[10px] text-slate-500">Sin cambio</span>';
-        let postSelectColor = RANGOS_JERARQUIA[clavePostular]?.colorTexto || 'text-sky-300';
+        let postSelectColor = RANGOS_JERARQUIA[clavePostular]?.colorTexto || 'text-cyan-300';
 
         if (clavePostular === 'ciudadano') {
             rowClass = 'row-expulsado';
             postSelectColor = 'text-rose-400';
-            badgeMov = '<span class="text-[10px] font-bold uppercase bg-rose-500/15 text-rose-300 border border-rose-500/35 px-2 py-0.5 rounded-md">Expulsado</span>';
+            badgeMov = '<span class="text-[10px] font-bold uppercase bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-md">Expulsado</span>';
         } else if (clavePostular === 'inactividad') {
             rowClass = 'row-inactividad';
             postSelectColor = 'text-slate-300';
-            badgeMov = '<span class="text-[10px] font-bold uppercase bg-slate-500/15 text-slate-300 border border-slate-500/35 px-2 py-0.5 rounded-md">Inactividad</span>';
+            badgeMov = '<span class="text-[10px] font-bold uppercase bg-slate-500/20 text-slate-200 border border-slate-500/40 px-2 py-0.5 rounded-md">Inactividad</span>';
         } else if (pesoPost > pesoAct) {
             rowClass = 'row-ascenso';
             postSelectColor = 'text-emerald-300';
-            badgeMov = '<span class="text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 px-2 py-0.5 rounded-md">Ascenso</span>';
+            badgeMov = '<span class="text-[10px] font-bold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-md">Ascenso</span>';
         } else if (pesoPost < pesoAct) {
             rowClass = 'row-descenso';
             postSelectColor = 'text-amber-300';
-            badgeMov = '<span class="text-[10px] font-bold uppercase bg-amber-500/15 text-amber-300 border border-amber-500/35 px-2 py-0.5 rounded-md">Descenso</span>';
+            badgeMov = '<span class="text-[10px] font-bold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-md">Descenso</span>';
         }
 
         return `
             <tr class="asc-row ${rowClass}">
-                <td class="py-3.5 px-4 text-center text-xs font-mono font-bold text-slate-500">${idx + 1}</td>
+                <td class="py-3.5 px-4 text-center text-xs font-mono font-bold text-sky-400/70">${idx + 1}</td>
                 <td class="py-3.5 px-4">
                     <div class="flex items-center gap-2.5">
                         <div class="relative shrink-0">
                             ${renderAvatar(u.avatar, 36)}
-                            <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0a0e16] ${estaOnline ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+                            <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#090f1d] ${estaOnline ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
                         </div>
                         <div class="min-w-0">
                             <div class="font-bold text-white text-xs sm:text-sm truncate">${u.nombre}</div>
-                            <div class="text-[11px] text-slate-500">@${u.usuario}</div>
+                            <div class="text-[11px] text-slate-400">@${u.usuario}</div>
                         </div>
                     </div>
                 </td>
@@ -452,7 +476,7 @@ function renderizarTablaModeloAscensos(usuariosOrdenados) {
                 </td>
                 <td class="py-3.5 px-4">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-sky-400/70 text-xs ${clavePostular !== claveActual ? 'arrow-anim' : ''}">→</span>
+                        <span class="text-cyan-400 text-xs ${clavePostular !== claveActual ? 'arrow-anim' : ''}">→</span>
                         <select id="asc_postular_${u.id}" onchange="guardarFilaAscenso(${u.id})" class="select-rango ${postSelectColor}">
                             ${generarOpcionesSelectRango(clavePostular, true)}
                         </select>
@@ -461,8 +485,8 @@ function renderizarTablaModeloAscensos(usuariosOrdenados) {
                 </td>
                 <td class="py-3.5 px-4 text-center">
                     <select id="asc_estado_${u.id}" onchange="guardarFilaAscenso(${u.id})" class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer outline-none ${estado === 'Activo' ? 'pill-activo' : 'pill-ausencia'}">
-                        <option value="Activo" class="bg-[#0c1018] text-emerald-400" ${estado === 'Activo' ? 'selected' : ''}>Activo</option>
-                        <option value="Ausencia" class="bg-[#0c1018] text-amber-400" ${estado === 'Ausencia' ? 'selected' : ''}>Ausencia</option>
+                        <option value="Activo" class="bg-[#0b1120] text-emerald-400" ${estado === 'Activo' ? 'selected' : ''}>Activo</option>
+                        <option value="Ausencia" class="bg-[#0b1120] text-amber-400" ${estado === 'Ausencia' ? 'selected' : ''}>Ausencia</option>
                     </select>
                 </td>
             </tr>
@@ -533,15 +557,15 @@ async function cargarAlmacen() {
 
         const cap = data.estado.capital || 0, v8 = data.estado.stock_v8 || 0, v12 = data.estado.stock_v12 || 0;
         document.getElementById('almCapital').textContent = `$${cap.toLocaleString()}`;
-        document.getElementById('almStockV8').innerHTML = `${v8} <span class="text-xs text-slate-500 font-normal">unidades</span>`;
-        document.getElementById('almStockV12').innerHTML = `${v12} <span class="text-xs text-slate-500 font-normal">unidades</span>`;
+        document.getElementById('almStockV8').innerHTML = `${v8} <span class="text-xs text-slate-400 font-normal">unidades</span>`;
+        document.getElementById('almStockV12').innerHTML = `${v12} <span class="text-xs text-slate-400 font-normal">unidades</span>`;
         document.getElementById('inpManualCapital').value = cap;
         document.getElementById('inpManualV8').value = v8;
         document.getElementById('inpManualV12').value = v12;
 
         const container = document.getElementById('listaMovimientosAlmacen');
         if (!data.movimientos?.length) {
-            container.innerHTML = `<p class="text-xs text-slate-500 italic">No hay movimientos registrados.</p>`;
+            container.innerHTML = `<p class="text-xs text-slate-400 italic">No hay movimientos registrados.</p>`;
         } else {
             container.innerHTML = data.movimientos.map(m => {
                 const esIngreso = m.tipo === 'ingreso_capital';
@@ -549,10 +573,10 @@ async function cargarAlmacen() {
                     <div class="flex justify-between items-center surface-subtle p-3 rounded-xl text-xs">
                         <div>
                             <div class="font-semibold text-white">${m.descripcion}</div>
-                            <div class="text-[11px] text-slate-500 mt-0.5">${m.usuario_nombre} · ${formatearFechaConZona(m.fecha)}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${m.usuario_nombre} · ${formatearFechaConZona(m.fecha)}</div>
                         </div>
                         <div class="text-right shrink-0 ml-3">
-                            ${m.monto !== 0 ? `<div class="font-black text-sm ${esIngreso ? 'text-emerald-400' : 'text-rose-400'}">${esIngreso ? '+' : '-'}$${Math.abs(m.monto).toLocaleString()}</div>` : '<span class="text-slate-500 font-semibold">Movimiento</span>'}
+                            ${m.monto !== 0 ? `<div class="font-black text-sm ${esIngreso ? 'text-emerald-400' : 'text-rose-400'}">${esIngreso ? '+' : '-'}$${Math.abs(m.monto).toLocaleString()}</div>` : '<span class="text-slate-400 font-semibold">Movimiento</span>'}
                         </div>
                     </div>
                 `;
@@ -607,7 +631,7 @@ async function ejecutarAjusteManualAlmacen() {
 }
 
 // ==========================================
-// MI PERFIL & HISTORIAL (SIN NIVEL NI DÍAS)
+// MI PERFIL & HISTORIAL
 // ==========================================
 async function cargarHistorial() {
     if (!usuarioActual) return;
@@ -621,7 +645,7 @@ async function cargarHistorial() {
         const container = document.getElementById('misFacturasLista');
 
         container.innerHTML = facturas.length === 0
-            ? `<p class="text-xs text-slate-500 italic py-4 text-center">Aún no registras órdenes esta semana.</p>`
+            ? `<p class="text-xs text-slate-400 italic py-4 text-center">Aún no registras órdenes esta semana.</p>`
             : facturas.map(f => {
                 totalVendido += f.total_cliente;
                 if (f.estado_pago === 'pendiente') totalComision += f.comision_empleado;
@@ -629,11 +653,11 @@ async function cargarHistorial() {
                 if (f.items_json) {
                     try {
                         const parsed = JSON.parse(f.items_json);
-                        itemsHTML = `<div class="mt-2.5 pt-2.5 border-t border-[#161f30] space-y-1">
+                        itemsHTML = `<div class="mt-2.5 pt-2.5 border-t border-sky-500/15 space-y-1">
                             ${parsed.map(it => {
                                 const sub = (it.precioCobrado || it.venta) * it.cantidad;
                                 const desc = it.descuentoMontoLinea > 0 ? `<span class="text-rose-400"> (-$${it.descuentoMontoLinea.toLocaleString()})</span>` : '';
-                                return `<div class="flex justify-between text-xs"><span class="text-slate-300 font-medium">${it.nombre}</span><span class="text-slate-400">${it.cantidad} × $${(it.precioCobrado || it.venta).toLocaleString()} = <strong class="text-white">$${(it.totalFinalLinea || sub).toLocaleString()}</strong>${desc}</span></div>`;
+                                return `<div class="flex justify-between text-xs"><span class="text-slate-200 font-medium">${it.nombre}</span><span class="text-slate-400">${it.cantidad} × $${(it.precioCobrado || it.venta).toLocaleString()} = <strong class="text-white">$${(it.totalFinalLinea || sub).toLocaleString()}</strong>${desc}</span></div>`;
                             }).join('')}
                         </div>`;
                     } catch {}
@@ -643,11 +667,11 @@ async function cargarHistorial() {
                         <div class="flex justify-between items-center gap-2">
                             <div>
                                 <span class="font-bold text-white text-sm">${f.cliente}</span>
-                                <span class="text-[11px] text-slate-500 ml-2 font-mono">${formatearFechaConZona(f.fecha)}</span>
+                                <span class="text-[11px] text-slate-400 ml-2 font-mono">${formatearFechaConZona(f.fecha)}</span>
                             </div>
-                            <div class="text-lg font-black text-white">$${f.total_cliente.toLocaleString()}</div>
+                            <div class="text-lg font-black text-cyan-300">$${f.total_cliente.toLocaleString()}</div>
                         </div>
-                        <div class="flex flex-wrap gap-4 text-xs text-slate-400">
+                        <div class="flex flex-wrap gap-4 text-xs text-slate-300">
                             <span>Ganancia Taller: <strong class="text-emerald-400">$${f.ganancia_neta.toLocaleString()}</strong></span>
                             <span>Tu Comisión: <strong class="text-sky-400">+$${f.comision_empleado.toLocaleString()}</strong></span>
                         </div>
@@ -665,17 +689,17 @@ async function cargarHistorial() {
         const estadoDisc = document.getElementById('lblPerfilDiscordEstado');
         const btnDisc = document.getElementById('contenedorBtnDiscordPerfil');
         if (usuarioActual.discord_id) {
-            estadoDisc.innerHTML = `<span class="text-indigo-400 font-semibold">· Discord vinculado</span>`;
+            estadoDisc.innerHTML = `<span class="text-indigo-300 font-semibold">· Discord vinculado</span>`;
             btnDisc.innerHTML = `<button onclick="sincronizarMiDiscord()" class="btn-discord px-3.5 py-2 rounded-xl text-xs">Sincronizar desde Discord</button>`;
         } else {
-            estadoDisc.innerHTML = `<span class="text-slate-500">· Sin vincular</span>`;
+            estadoDisc.innerHTML = `<span class="text-slate-400">· Sin vincular</span>`;
             btnDisc.innerHTML = `<a href="/auth/discord?link=1" class="btn-discord px-3.5 py-2 rounded-xl text-xs inline-block">Vincular Discord</a>`;
         }
 
         const medallas = generarMedallas(facturas, totalVendido, usuarioActual.id);
         document.getElementById('perfilRibbonBar').innerHTML = generarRibbonBarHTML(medallas);
         document.getElementById('contenedorMedallasPerfil').innerHTML = medallas.map(m => `
-            <div class="p-3.5 rounded-xl border ${m.activa ? `bg-[#0e1422] ${m.colorBorde}` : 'surface-subtle opacity-35'} flex items-center gap-3">
+            <div class="p-3.5 rounded-xl border ${m.activa ? `bg-[#0f1930] ${m.colorBorde}` : 'surface-subtle opacity-35'} flex items-center gap-3">
                 <span class="text-2xl">${m.icon}</span>
                 <div class="min-w-0">
                     <div class="text-xs font-bold ${m.activa ? 'text-white' : 'text-slate-500'} truncate">${m.titulo}</div>
@@ -692,7 +716,7 @@ async function cargarHistorial() {
 }
 
 // ==========================================
-// TOP TRABAJADORES (LIMPIO, SIN NIVEL NI XP)
+// TOP TRABAJADORES
 // ==========================================
 async function cargarTop() {
     try {
@@ -708,33 +732,33 @@ async function cargarTop() {
                 ? (Number(usuarioActual.puntos) || Number(item.puntos) || 0)
                 : (Number(item.puntos) || 0);
             const medallas = generarMedallas([], item.total_vendido, item.id);
-            const puestoStyle = idx === 0 ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                : idx === 1 ? 'bg-slate-400/15 text-slate-200 border-slate-400/35'
-                : idx === 2 ? 'bg-orange-500/15 text-orange-300 border-orange-500/35'
-                : 'bg-[#080b11] text-slate-400 border-[#1b2436]';
+            const puestoStyle = idx === 0 ? 'bg-amber-500/20 text-amber-300 border-amber-400/50'
+                : idx === 1 ? 'bg-slate-400/20 text-slate-200 border-slate-300/40'
+                : idx === 2 ? 'bg-orange-500/20 text-orange-300 border-orange-400/40'
+                : 'bg-[#090f1d] text-sky-300 border-sky-500/25';
 
             return `
-                <div class="flex flex-wrap justify-between items-center surface-subtle p-4 rounded-xl gap-4 hover:border-sky-500/30 transition">
+                <div class="flex flex-wrap justify-between items-center surface-subtle p-4 rounded-xl gap-4">
                     <div class="flex items-center gap-3.5">
                         <span class="w-9 h-9 rounded-lg border flex items-center justify-center text-xs font-black font-mono shrink-0 ${puestoStyle}">${medallasPuesto[idx] || `#${idx + 1}`}</span>
                         <div class="relative shrink-0">
                             ${renderAvatar(item.avatar || obtenerAvatarTrabajador(item.id), 48)}
-                            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#080b11] ${estaOnline ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+                            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#080c16] ${estaOnline ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
                         </div>
                         <div>
                             <div class="flex items-center gap-2 flex-wrap">
                                 <h3 class="text-sm ${obtenerClaseColorNombre(item.rol, item.comision_porcentaje)}">${item.nombre}</h3>
                                 ${obtenerBadgeRango(item.rol, item.comision_porcentaje)}
-                                <span class="text-[11px] font-bold bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 px-2 py-0.5 rounded-md">🪙 ${puntos} Pts</span>
+                                <span class="text-[11px] font-bold bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-400/35 px-2 py-0.5 rounded-md">🪙 ${puntos} Pts</span>
                             </div>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Órdenes: <strong class="text-slate-200">${item.total_facturas}</strong> · Vendido: <strong class="text-slate-200">$${Number(item.total_vendido).toLocaleString()}</strong></p>
+                            <p class="text-[11px] text-slate-300 mt-0.5">Órdenes: <strong class="text-white">${item.total_facturas}</strong> · Vendido: <strong class="text-cyan-300">$${Number(item.total_vendido).toLocaleString()}</strong></p>
                             ${generarMedallasTopHTML(medallas)}
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="text-xs text-sky-400 font-semibold">Comisiones: $${Number(item.comision_ganada).toLocaleString()}</div>
+                        <div class="text-xs text-sky-300 font-semibold">Comisiones: $${Number(item.comision_ganada).toLocaleString()}</div>
                         <div class="text-lg font-black text-emerald-400">$${Number(item.ganancia_generada).toLocaleString()}</div>
-                        <div class="text-[10px] text-slate-500 uppercase">Ganancia Taller</div>
+                        <div class="text-[10px] text-slate-400 uppercase">Ganancia Taller</div>
                     </div>
                 </div>
             `;
@@ -747,7 +771,7 @@ async function cargarTop() {
 // PANEL ADMIN
 // ==========================================
 async function ejecutarReinicioSemanal() {
-    if (prompt("⚠️ Escribe 'REINICIAR' para confirmar el corte semanal y aplicar los ascensos pendientes:") !== 'REINICIAR') {
+    if (prompt("⚠️ Escribe 'REINICIAR' para hacer el corte semanal (archiva las facturas para el Buscador de Discord y aplica ascensos):") !== 'REINICIAR') {
         return mostrarAviso('Cancelado', 'No se realizaron cambios.');
     }
     const res = await apiFetch('/api/admin/reiniciar-semana', {
@@ -756,7 +780,7 @@ async function ejecutarReinicioSemanal() {
     });
     const data = await res.json();
     if (res.ok) {
-        mostrarAviso('Semana Reiniciada', 'Facturas liquidadas, puntos intactos y ascensos ejecutados por el Bot.');
+        mostrarAviso('Corte Semanal Listo', 'La web volvió a $0, el historial quedó archivado para el Buscador de Discord y los ascensos se aplicaron.');
         invalidarCacheTabs();
         cargarGestionAdmin();
     } else mostrarAviso('Error', data.error, true);
@@ -777,14 +801,14 @@ async function cargarGestionAdmin() {
         const valorPrevio = selectFiltro.value;
 
         const secciones = [
-            { key: 'jefe',      titulo: 'Jefes (0%)',             borde: 'border-amber-500/35',   texto: 'text-amber-300' },
-            { key: 'subjefe',   titulo: 'Subjefes (0%)',          borde: 'border-rose-500/30',    texto: 'text-rose-400' },
-            { key: 'encargado', titulo: 'Encargados (45%)',       borde: 'border-yellow-500/30',  texto: 'text-yellow-300' },
-            { key: 'maestro',   titulo: 'Mecánicos Maestros (43%)',borde: 'border-orange-500/30', texto: 'text-orange-300' },
-            { key: 'experto',   titulo: 'Mecánicos Expertos (40%)',borde: 'border-purple-500/30', texto: 'text-purple-300' },
-            { key: 'senior',    titulo: 'Mecánicos Senior (37%)', borde: 'border-sky-500/30',     texto: 'text-sky-300' },
-            { key: 'mecanico',  titulo: 'Mecánicos (35%)',        borde: 'border-cyan-500/25',    texto: 'text-cyan-300' },
-            { key: 'pruebas',   titulo: 'En Pruebas (30%)',       borde: 'border-emerald-500/25', texto: 'text-emerald-300' }
+            { key: 'jefe',      titulo: 'Jefes (0%)',               borde: 'border-amber-500/40',   texto: 'text-amber-300' },
+            { key: 'subjefe',   titulo: 'Subjefes (0%)',            borde: 'border-rose-500/35',    texto: 'text-rose-400' },
+            { key: 'encargado', titulo: 'Encargados (45%)',         borde: 'border-yellow-500/35',  texto: 'text-yellow-300' },
+            { key: 'maestro',   titulo: 'Mecánicos Maestros (43%)', borde: 'border-orange-500/35',  texto: 'text-orange-300' },
+            { key: 'experto',   titulo: 'Mecánicos Expertos (40%)', borde: 'border-purple-500/35',  texto: 'text-purple-300' },
+            { key: 'senior',    titulo: 'Mecánicos Senior (37%)',   borde: 'border-sky-500/35',     texto: 'text-sky-300' },
+            { key: 'mecanico',  titulo: 'Mecánicos (35%)',          borde: 'border-cyan-500/30',    texto: 'text-cyan-300' },
+            { key: 'pruebas',   titulo: 'En Pruebas (30%)',         borde: 'border-emerald-500/30', texto: 'text-emerald-300' }
         ];
 
         document.getElementById('contenedorSeccionesRangos').innerHTML = secciones.map(sec => {
@@ -796,14 +820,14 @@ async function cargarGestionAdmin() {
                 const nombreEsc = (u.nombre || '').replace(/'/g, "\\'");
 
                 return `
-                    <tr class="border-t border-[#141c2c] hover:bg-sky-500/5">
+                    <tr class="border-t border-[#162238] hover:bg-sky-500/5">
                         <td class="p-3">
                             <div class="flex items-center gap-2.5">
                                 <span class="w-2 h-2 rounded-full shrink-0 ${estaOnline ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
                                 ${renderAvatar(u.avatar || obtenerAvatarTrabajador(u.id), 32)}
                                 <div class="min-w-0">
                                     <div class="${obtenerClaseColorNombre(u.rol, u.comision_porcentaje)} text-xs truncate">${u.nombre}</div>
-                                    <div class="text-[10px] text-slate-500">@${u.usuario}</div>
+                                    <div class="text-[10px] text-slate-400">@${u.usuario}</div>
                                 </div>
                             </div>
                         </td>
@@ -845,7 +869,7 @@ async function cargarGestionAdmin() {
                         </td>
                         <td class="p-3 text-right space-x-1 whitespace-nowrap">
                             <button onclick="guardarCambiosUsuario(${u.id})" class="btn-primary text-xs px-3 py-1.5 rounded-lg">Guardar</button>
-                            ${u.id !== usuarioActual.id ? `<button onclick="eliminarCuentaUsuario(${u.id}, '${nombreEsc}')" class="bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white font-bold text-xs px-2.5 py-1.5 rounded-lg border border-rose-500/30">Eliminar</button>` : ''}
+                            ${u.id !== usuarioActual.id ? `<button onclick="eliminarCuentaUsuario(${u.id}, '${nombreEsc}')" class="bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white font-bold text-xs px-2.5 py-1.5 rounded-lg border border-rose-500/35">Eliminar</button>` : ''}
                         </td>
                     </tr>
                 `;
@@ -853,19 +877,19 @@ async function cargarGestionAdmin() {
 
             return `
                 <div class="surface-subtle rounded-xl overflow-hidden border ${sec.borde}">
-                    <div class="px-4 py-2.5 bg-[#0e1422] flex justify-between items-center">
+                    <div class="px-4 py-2.5 bg-[#0f182d] flex justify-between items-center">
                         <h3 class="text-xs font-black uppercase tracking-wider ${sec.texto}">${sec.titulo}</h3>
-                        <span class="text-[11px] text-slate-400 font-semibold">${miembros.length} miembros</span>
+                        <span class="text-[11px] text-slate-300 font-semibold">${miembros.length} miembros</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse text-xs">
-                            <thead class="text-slate-500 uppercase text-[10px]">
+                            <thead class="text-slate-400 uppercase text-[10px]">
                                 <tr>
                                     <th class="p-3">Trabajador</th><th class="p-3">Discord ID</th><th class="p-3">Rango / Permiso</th><th class="p-3">Puntos</th><th class="p-3">Medallas</th><th class="p-3 text-right">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                ${filas || '<tr><td colspan="6" class="p-3 text-xs text-slate-500 italic text-center">Sin miembros en este rango.</td></tr>'}
+                                ${filas || '<tr><td colspan="6" class="p-3 text-xs text-slate-400 italic text-center">Sin miembros en este rango.</td></tr>'}
                             </tbody>
                         </table>
                     </div>
@@ -966,7 +990,7 @@ function filtrarHistorialAdmin() {
 
     const filtradas = filtroId === 'todos' ? facturasAdminGlobal : facturasAdminGlobal.filter(f => f.usuario_id == filtroId);
     if (!filtradas.length) {
-        container.innerHTML = `<p class="text-xs text-slate-500 italic py-3 text-center">No hay órdenes para este filtro.</p>`;
+        container.innerHTML = `<p class="text-xs text-slate-400 italic py-3 text-center">No hay órdenes para este filtro.</p>`;
         return;
     }
 
@@ -975,8 +999,8 @@ function filtrarHistorialAdmin() {
         if (f.items_json) {
             try {
                 const parsed = JSON.parse(f.items_json);
-                itemsHTML = `<div class="mt-2.5 pt-2.5 border-t border-[#161f30] space-y-1">
-                    ${parsed.map(it => `<div class="flex justify-between text-xs"><span class="text-slate-300 font-medium">${it.nombre}</span><span class="text-slate-400">${it.cantidad} × $${(it.precioCobrado || it.venta).toLocaleString()} = <strong class="text-white">$${(it.totalFinalLinea || ((it.precioCobrado || it.venta) * it.cantidad)).toLocaleString()}</strong></span></div>`).join('')}
+                itemsHTML = `<div class="mt-2.5 pt-2.5 border-t border-sky-500/15 space-y-1">
+                    ${parsed.map(it => `<div class="flex justify-between text-xs"><span class="text-slate-200 font-medium">${it.nombre}</span><span class="text-slate-400">${it.cantidad} × $${(it.precioCobrado || it.venta).toLocaleString()} = <strong class="text-white">$${(it.totalFinalLinea || ((it.precioCobrado || it.venta) * it.cantidad)).toLocaleString()}</strong></span></div>`).join('')}
                 </div>`;
             } catch {}
         }
@@ -988,21 +1012,21 @@ function filtrarHistorialAdmin() {
                     <div class="flex items-center gap-2.5">
                         ${renderAvatar(f.trabajador_avatar || obtenerAvatarTrabajador(f.usuario_id), 28)}
                         <div>
-                            <span class="font-bold text-sky-300 text-xs">${f.trabajador_nombre}</span>
-                            <span class="text-[11px] text-slate-500 ml-1.5 font-mono">${formatearFechaConZona(f.fecha)}</span>
+                            <span class="font-bold text-cyan-300 text-xs">${f.trabajador_nombre}</span>
+                            <span class="text-[11px] text-slate-400 ml-1.5 font-mono">${formatearFechaConZona(f.fecha)}</span>
                         </div>
                     </div>
                     <div class="text-lg font-black text-white">$${f.total_cliente.toLocaleString()}</div>
                 </div>
-                <div class="flex flex-wrap justify-between items-center text-xs gap-2 text-slate-400">
+                <div class="flex flex-wrap justify-between items-center text-xs gap-2 text-slate-300">
                     <div class="flex flex-wrap gap-3">
-                        <span>Cliente: <strong class="text-slate-200">${f.cliente}</strong></span>
+                        <span>Cliente: <strong class="text-white">${f.cliente}</strong></span>
                         <span>Taller: <strong class="text-emerald-400">$${f.ganancia_neta.toLocaleString()}</strong></span>
                         <span>Comisión: <strong class="text-sky-400">+$${f.comision_empleado.toLocaleString()}</strong></span>
                     </div>
                     <div class="flex gap-1.5">
                         <button onclick="abrirModalTransferir(${f.id}, '${cliEsc}', '${trabEsc}')" class="btn-ghost text-[11px] px-2.5 py-1 rounded-lg">Transferir</button>
-                        <button onclick="eliminarFactura(${f.id})" class="bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white font-bold text-[11px] px-2.5 py-1 rounded-lg border border-rose-500/30">Eliminar</button>
+                        <button onclick="eliminarFactura(${f.id})" class="bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white font-bold text-[11px] px-2.5 py-1 rounded-lg border border-rose-500/35">Eliminar</button>
                     </div>
                 </div>
                 ${itemsHTML}
@@ -1018,16 +1042,16 @@ async function cargarPedidosAdmin() {
         const pedidos = await res.json();
         const container = document.getElementById('listaPedidosTiendaAdmin');
         if (!Array.isArray(pedidos) || !pedidos.length) {
-            container.innerHTML = '<p class="text-xs text-slate-500 italic">No hay pedidos pendientes.</p>';
+            container.innerHTML = '<p class="text-xs text-slate-400 italic">No hay pedidos pendientes.</p>';
             return;
         }
         container.innerHTML = pedidos.map(p => {
             const pend = p.estado === 'pendiente';
             return `
-                <div class="surface-subtle p-3 rounded-xl border ${pend ? 'border-fuchsia-500/35' : 'border-[#161f30]'} flex justify-between items-center gap-2">
+                <div class="surface-subtle p-3 rounded-xl border ${pend ? 'border-fuchsia-400/40' : 'border-[#1a2740]'} flex justify-between items-center gap-2">
                     <div class="min-w-0">
                         <div class="font-bold text-white text-xs truncate">${p.item_nombre}</div>
-                        <div class="text-[11px] text-slate-400 mt-0.5">${p.trabajador_nombre} · <strong class="text-fuchsia-300">🪙 ${p.costo_puntos} Pts</strong></div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">${p.trabajador_nombre} · <strong class="text-fuchsia-300">🪙 ${p.costo_puntos} Pts</strong></div>
                     </div>
                     ${pend
                         ? `<div class="flex gap-1.5 shrink-0">
