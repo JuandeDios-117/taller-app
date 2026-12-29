@@ -7,39 +7,44 @@
     <link id="dynamic-favicon" rel="icon" type="image/png" href="/logo.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="bg-[#040508] text-[#f4f4f8] p-4 md:p-6 min-h-screen">
     <div class="max-w-7xl mx-auto space-y-4">
 
-        <!-- RELOJES EN VIVO -->
+        <!-- BARRA SUPERIOR: RELOJES + MODO RENDIMIENTO -->
         <div class="card-dark px-4 py-2.5 rounded-xl flex flex-wrap justify-between items-center text-xs gap-3">
-            <div class="flex items-center gap-2">
-                <span class="text-base">🕒</span>
-                <span class="font-black text-cyan-400 uppercase tracking-wider text-[11px]">HORARIOS DE REGISTRO EN VIVO:</span>
+            <div class="flex items-center gap-3 flex-wrap">
+                <div class="flex items-center gap-2">
+                    <span class="text-base">🕒</span>
+                    <span class="font-black text-cyan-400 uppercase tracking-wider text-[11px]">HORARIOS EN VIVO:</span>
+                </div>
+                <button onclick="toggleModoRendimiento()" id="btnModoRendimiento" class="px-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-cyan-400 hover:text-cyan-300 transition flex items-center gap-1.5" title="Activa el modo ligero para PCs básicas (quita animaciones y efectos pesados)">
+                    <span>⚡</span><span id="txtModoRendimiento">Modo Rendimiento: OFF</span>
+                </button>
             </div>
             <div class="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-                <div class="flex items-center gap-2 bg-black/75 px-3.5 py-1.5 rounded-xl border border-emerald-500/35 shadow-inner">
-                    <svg class="w-5 h-3.5 rounded-sm overflow-hidden shrink-0" viewBox="0 0 640 480"><path fill="#006847" d="M0 0h213.3v480H0z"/><path fill="#fff" d="M213.3 0h213.4v480H213.3z"/><path fill="#ce1126" d="M426.7 0H640v480H426.7z"/><circle cx="320" cy="240" r="32" fill="#8c6239" opacity="0.85"/></svg>
-                    <span class="font-bold text-emerald-400">México:</span>
-                    <span id="relojMexico" class="text-white font-black tracking-wider">--:--:--</span>
+                <div class="flex items-center gap-2 bg-black/75 px-3 py-1.5 rounded-xl border border-emerald-500/35">
+                    <svg class="w-5 h-3.5 rounded-sm shrink-0" viewBox="0 0 640 480"><path fill="#006847" d="M0 0h213.3v480H0z"/><path fill="#fff" d="M213.3 0h213.4v480H213.3z"/><path fill="#ce1126" d="M426.7 0H640v480H426.7z"/><circle cx="320" cy="240" r="32" fill="#8c6239" opacity="0.85"/></svg>
+                    <span class="font-bold text-emerald-400">MX:</span>
+                    <span id="relojMexico" class="text-white font-black">--:--:--</span>
                 </div>
-                <div class="flex items-center gap-2 bg-black/75 px-3.5 py-1.5 rounded-xl border border-yellow-500/35 shadow-inner">
-                    <svg class="w-5 h-3.5 rounded-sm overflow-hidden shrink-0" viewBox="0 0 640 480"><path fill="#aa151b" d="M0 0h640v480H0z"/><path fill="#f1bf00" d="M0 120h640v240H0z"/><path fill="#aa151b" d="M140 200h40v80h-40z" opacity="0.9"/></svg>
-                    <span class="font-bold text-yellow-400">España:</span>
-                    <span id="relojEspana" class="text-white font-black tracking-wider">--:--:--</span>
+                <div class="flex items-center gap-2 bg-black/75 px-3 py-1.5 rounded-xl border border-yellow-500/35">
+                    <svg class="w-5 h-3.5 rounded-sm shrink-0" viewBox="0 0 640 480"><path fill="#aa151b" d="M0 0h640v480H0z"/><path fill="#f1bf00" d="M0 120h640v240H0z"/></svg>
+                    <span class="font-bold text-yellow-400">ES:</span>
+                    <span id="relojEspana" class="text-white font-black">--:--:--</span>
                 </div>
-                <div class="flex items-center gap-2 bg-black/75 px-3.5 py-1.5 rounded-xl border border-cyan-500/35 shadow-inner">
-                    <svg class="w-5 h-3.5 rounded-sm overflow-hidden shrink-0" viewBox="0 0 640 480"><path fill="#74acdf" d="M0 0h640v480H0z"/><path fill="#fff" d="M0 160h640v160H0z"/><circle cx="320" cy="240" r="28" fill="#f6b40e"/></svg>
-                    <span class="font-bold text-cyan-400">Argentina:</span>
-                    <span id="relojArgentina" class="text-white font-black tracking-wider">--:--:--</span>
+                <div class="flex items-center gap-2 bg-black/75 px-3 py-1.5 rounded-xl border border-cyan-500/35">
+                    <svg class="w-5 h-3.5 rounded-sm shrink-0" viewBox="0 0 640 480"><path fill="#74acdf" d="M0 0h640v480H0z"/><path fill="#fff" d="M0 160h640v160H0z"/><circle cx="320" cy="240" r="28" fill="#f6b40e"/></svg>
+                    <span class="font-bold text-cyan-400">AR:</span>
+                    <span id="relojArgentina" class="text-white font-black">--:--:--</span>
                 </div>
             </div>
         </div>
 
         <!-- BANNER VENTAS EN VIVO -->
-        <div id="liveFeedVentas" class="card-dark p-3 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-950/40 via-zinc-950/80 to-amber-950/40 hidden flex items-center justify-between animate-pulse">
+        <div id="liveFeedVentas" class="card-dark p-3 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-950/40 via-zinc-950/80 to-amber-950/40 hidden flex items-center justify-between">
             <div class="flex items-center gap-2.5 text-xs">
                 <span class="text-base">🔥</span>
                 <span id="liveFeedTexto" class="font-black text-amber-300"></span>
@@ -73,12 +78,12 @@
                             <span id="txtTituloNivelHeader" class="text-zinc-400">Hierro</span>
                         </div>
                         <div class="w-28 bg-zinc-800/90 h-1.5 rounded-full overflow-hidden mt-1 border border-zinc-700/50">
-                            <div id="barraProgresoXPHeader" class="bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-500 h-full w-0 transition-all duration-700"></div>
+                            <div id="barraProgresoXPHeader" class="bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-500 h-full w-0"></div>
                         </div>
                     </div>
                 </div>
                 <div id="badgeOnlineCount" class="text-xs bg-black/80 border border-emerald-500/30 px-3.5 py-1.5 rounded-xl flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 bg-emerald-400 rounded-full animate-pulse shadow-[0_0_8px_#10b981]"></span>
+                    <span class="w-2.5 h-2.5 bg-emerald-400 rounded-full"></span>
                     <span id="txtOnlineCount" class="font-bold text-emerald-400">0 en línea</span>
                 </div>
                 <div id="userInfo" class="text-xs text-zinc-400 flex items-center gap-3"></div>
@@ -89,41 +94,38 @@
         <div class="flex flex-wrap justify-between items-center card-dark p-2 rounded-2xl gap-2">
             <div class="flex flex-wrap gap-2 w-full md:w-auto">
                 <button onclick="cambiarPestana('calculadora')" id="tab-calc" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs btn-ae-action">🧮 CALCULADORA</button>
-                <button onclick="cambiarPestana('almacen')" id="tab-almacen" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900/90 text-rose-400 hover:bg-zinc-800 hidden border border-rose-500/20">🏢 ALMACÉN Y CAPITAL</button>
-                <button onclick="cambiarPestana('combos')" id="tab-combos" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900/90 text-amber-300 hover:bg-zinc-800 border border-amber-500/20">📋 COMBOS Y PIEZAS</button>
-                <button onclick="cambiarPestana('historial')" id="tab-hist" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900/90 text-zinc-300 hover:bg-zinc-800">📊 MI HISTORIAL & PERFIL</button>
-                <button onclick="cambiarPestana('top')" id="tab-top" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900/90 text-yellow-400 hover:bg-zinc-800 border border-yellow-500/20">🏆 TOP TRABAJADORES</button>
-                <button onclick="cambiarPestana('ascensos')" id="tab-ascensos" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900/90 text-cyan-300 hover:bg-zinc-800 hidden border border-cyan-500/30">📋 POSTULACIONES & ASCENSOS</button>
-                <button onclick="cambiarPestana('admin')" id="tab-admin" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900/90 text-rose-400 hover:bg-zinc-800 hidden border border-rose-500/20">👑 PANEL ADMIN</button>
-                <button onclick="cambiarPestana('tienda')" id="tab-tienda" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900/90 text-fuchsia-400 hover:bg-zinc-800 border border-fuchsia-500/20">🎁 TIENDA PUNTOS</button>
+                <button onclick="cambiarPestana('almacen')" id="tab-almacen" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-rose-400 hover:bg-zinc-800 hidden border border-rose-500/20">🏢 ALMACÉN</button>
+                <button onclick="cambiarPestana('combos')" id="tab-combos" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-amber-300 hover:bg-zinc-800 border border-amber-500/20">📋 COMBOS</button>
+                <button onclick="cambiarPestana('historial')" id="tab-hist" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-zinc-300 hover:bg-zinc-800">📊 MI PERFIL</button>
+                <button onclick="cambiarPestana('top')" id="tab-top" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-yellow-400 hover:bg-zinc-800 border border-yellow-500/20">🏆 TOP</button>
+                <button onclick="cambiarPestana('ascensos')" id="tab-ascensos" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-cyan-300 hover:bg-zinc-800 hidden border border-cyan-500/30">📋 ASCENSOS</button>
+                <button onclick="cambiarPestana('logs')" id="tab-logs" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-indigo-300 hover:bg-zinc-800 hidden border border-indigo-500/30">📡 LOGS DISCORD</button>
+                <button onclick="cambiarPestana('admin')" id="tab-admin" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-rose-400 hover:bg-zinc-800 hidden border border-rose-500/20">👑 ADMIN</button>
+                <button onclick="cambiarPestana('tienda')" id="tab-tienda" class="tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-fuchsia-400 hover:bg-zinc-800 border border-fuchsia-500/20">🎁 TIENDA</button>
             </div>
         </div>
 
         <!-- EQUIPO EN LÍNEA -->
         <div id="barraUsuariosOnline" class="card-dark p-3 rounded-xl hidden flex-wrap items-center gap-3 text-xs border-l-4 border-emerald-500">
-            <span class="text-emerald-400 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                <span class="w-2 h-2 bg-emerald-400 rounded-full animate-ping"></span>Equipo en Línea:
-            </span>
+            <span class="text-emerald-400 font-bold uppercase tracking-wider text-[10px]">🟢 Equipo en Línea:</span>
             <div id="listaUsuariosOnlineChips" class="flex flex-wrap gap-2"></div>
         </div>
 
         <!-- ACCESO SOLO CON DISCORD -->
         <div id="seccion-auth" class="max-w-md mx-auto card-dark p-9 rounded-3xl space-y-6 border border-cyan-500/30 tab-content-anim text-center mt-8">
             <div class="space-y-3">
-                <div class="w-28 h-28 mx-auto rounded-full p-1 bg-gradient-to-tr from-cyan-400 via-sky-500 to-blue-600 shadow-[0_0_32px_rgba(6,182,212,0.4)] logo-float">
+                <div class="w-28 h-28 mx-auto rounded-full p-1 bg-gradient-to-tr from-cyan-400 via-sky-500 to-blue-600 logo-float">
                     <img src="/logo.png" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><circle cx=\'50\' cy=\'50\' r=\'45\' stroke=\'%230284c7\' stroke-width=\'8\' fill=\'%2309090b\'/><text x=\'50\' y=\'58\' font-size=\'28\' font-weight=\'900\' text-anchor=\'middle\' fill=\'%23ffffff\'>AE</text></svg>'" alt="AutoExotic" class="w-full h-full object-cover rounded-full bg-black">
                 </div>
                 <h2 class="text-2xl font-black text-white uppercase tracking-wider">Acceso AutoExotic</h2>
                 <p class="text-xs text-cyan-100/70 leading-relaxed">
-                    Inicia sesión con tu cuenta de <strong class="text-cyan-400">Discord</strong> para sincronizar automáticamente tu nombre del servidor, tu foto de perfil y conservar todo tu progreso.
+                    Inicia sesión con tu cuenta de <strong class="text-cyan-400">Discord</strong> para sincronizar tu nombre, foto de perfil y conservar todo tu progreso.
                 </p>
             </div>
-
             <a href="/auth/discord" class="w-full btn-discord py-4 px-5 rounded-2xl text-sm uppercase tracking-wider flex items-center justify-center gap-3">
                 <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
                 <span>Iniciar Sesión con Discord</span>
             </a>
-
             <div class="bg-cyan-950/25 border border-cyan-500/20 rounded-xl p-3 text-[11px] text-zinc-400">
                 🔒 Portal oficial y exclusivo para personal de <strong class="text-cyan-300">AutoExotic</strong>.
             </div>
@@ -133,19 +135,28 @@
         <div id="seccion-calculadora" class="grid grid-cols-1 lg:grid-cols-3 gap-6 hidden">
             <div class="lg:col-span-2 space-y-6">
                 <div class="card-dark p-5 rounded-2xl space-y-4 border-l-4 border-cyan-500">
+                    <!-- INDICADOR DE STOCK V8 / V12 EN TIEMPO REAL -->
+                    <div class="flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-zinc-800/80">
+                        <span class="text-[11px] font-black text-zinc-400 uppercase tracking-wider">📦 Stock de Motores Disponible:</span>
+                        <div class="flex items-center gap-2 text-xs font-black">
+                            <span id="calcStockV8" class="px-3 py-1 rounded-lg bg-blue-500/15 border border-blue-500/35 text-blue-300">🔵 V8: --</span>
+                            <span id="calcStockV12" class="px-3 py-1 rounded-lg bg-purple-500/15 border border-purple-500/35 text-purple-300">🟣 V12: --</span>
+                        </div>
+                    </div>
+
                     <div>
-                        <label class="block text-xs font-black text-cyan-300 uppercase mb-2 tracking-wider flex items-center gap-1.5"><span>👤</span> Nombre del Cliente (Para la factura)</label>
+                        <label class="block text-xs font-black text-cyan-300 uppercase mb-2 tracking-wider">👤 Nombre del Cliente (Para la factura)</label>
                         <input type="text" id="nombreCliente" placeholder="Ej. FAUSTINO GONZALES" class="w-full input-dark px-4 py-3 rounded-xl font-bold uppercase text-cyan-300 placeholder:text-zinc-600">
                     </div>
                     <div class="pt-3 border-t border-zinc-800/80">
                         <div class="flex justify-between items-center mb-2">
-                            <label class="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5"><span>🤝</span> CONVENIOS DE FACCIÓN / ALIANZAS</label>
+                            <label class="text-xs font-black text-amber-300 uppercase tracking-wider">🤝 CONVENIOS DE FACCIÓN</label>
                             <span id="tagConvenioSeleccionado" class="text-[11px] font-bold text-zinc-400">Ningún convenio aplicado</span>
                         </div>
                         <div id="contenedorBotonesConvenios" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
                     </div>
                     <div id="contenedorModoFabrica" class="hidden pt-2 border-t border-zinc-800/80">
-                        <label class="flex items-center gap-3 p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl cursor-pointer hover:bg-rose-500/20 transition">
+                        <label class="flex items-center gap-3 p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl cursor-pointer">
                             <input type="checkbox" id="checkPrecioFabrica" onchange="togglePrecioFabrica()" class="w-4 h-4 text-rose-500 rounded bg-black border-zinc-700">
                             <div>
                                 <div class="text-xs font-black text-rose-400 uppercase">🛡️ Cobrar a Precio de Fábrica (Modo Admin)</div>
@@ -157,7 +168,7 @@
 
                 <div class="card-dark p-6 rounded-2xl space-y-6">
                     <div class="flex justify-between items-center border-b border-zinc-800/80 pb-3">
-                        <h2 class="text-xs font-black text-cyan-400 uppercase tracking-widest flex items-center gap-2"><span>⚡</span> CATÁLOGO DE PIEZAS & RENDIMIENTO</h2>
+                        <h2 class="text-xs font-black text-cyan-400 uppercase tracking-widest">⚡ CATÁLOGO DE PIEZAS & RENDIMIENTO</h2>
                         <span class="text-[11px] font-bold text-zinc-500">AutoExotic Tuner</span>
                     </div>
                     <div id="listaProductos" class="space-y-6"></div>
@@ -167,26 +178,20 @@
             <div class="space-y-6">
                 <div class="card-dark p-6 rounded-2xl space-y-5 sticky top-6 border-t-4 border-cyan-400">
                     <div class="flex justify-between items-center border-b border-zinc-800/80 pb-3">
-                        <h2 class="text-xs font-black text-cyan-300 uppercase tracking-wider">🛒 RESUMEN (<span id="cantItems" class="text-cyan-400 font-extrabold">0</span> ITEMS)</h2>
-                        <button onclick="limpiarCarrito()" class="text-[11px] text-zinc-500 hover:text-rose-400 font-bold transition">Vaciar</button>
+                        <h2 class="text-xs font-black text-cyan-300 uppercase tracking-wider">🛒 RESUMEN (<span id="cantItems" class="text-cyan-400">0</span> ITEMS)</h2>
+                        <button onclick="limpiarCarrito()" class="text-[11px] text-zinc-500 hover:text-rose-400 font-bold">Vaciar</button>
                     </div>
                     <div id="carritoItems" class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                         <p class="text-xs text-zinc-500 italic">No hay productos seleccionados.</p>
                     </div>
                     <div class="border-t border-zinc-800/80 pt-4 space-y-2.5">
-                        <div class="flex justify-between text-xs text-zinc-400">
-                            <span id="labelSubtotal">Subtotal Base:</span>
-                            <span id="subtotalText" class="font-bold text-zinc-200">$0</span>
-                        </div>
-                        <div id="filaDescuento" class="flex justify-between text-xs text-rose-400 font-bold hidden">
-                            <span>Descuento (<span id="descPorcentajeText">0</span>%):</span>
-                            <span id="descuentoMontoText">-$0</span>
-                        </div>
+                        <div class="flex justify-between text-xs text-zinc-400"><span id="labelSubtotal">Subtotal Base:</span><span id="subtotalText" class="font-bold text-zinc-200">$0</span></div>
+                        <div id="filaDescuento" class="flex justify-between text-xs text-rose-400 font-bold hidden"><span>Descuento (<span id="descPorcentajeText">0</span>%):</span><span id="descuentoMontoText">-$0</span></div>
                         <div class="flex justify-between items-baseline pt-3 border-t border-zinc-800/80">
-                            <span class="text-xs font-black text-zinc-300 uppercase tracking-wider">TOTAL COBRADO</span>
+                            <span class="text-xs font-black text-zinc-300 uppercase">TOTAL COBRADO</span>
                             <div class="text-right">
                                 <div id="totalAntesTachado" class="text-xs text-zinc-500 line-through hidden">$0</div>
-                                <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400" id="totalVentaText">$0</div>
+                                <div class="text-3xl font-black text-cyan-400" id="totalVentaText">$0</div>
                             </div>
                         </div>
                     </div>
@@ -201,17 +206,17 @@
                             <span class="text-[10px] text-amber-400 font-bold">V12 y Mano de Obra fijos</span>
                         </div>
                         <div class="grid grid-cols-4 gap-2">
-                            <button onclick="aplicarDescuento(10)" id="btn-10" class="btn-desc bg-zinc-900 border border-zinc-700/60 text-xs font-black py-2 rounded-xl text-zinc-200 hover:border-cyan-400 transition">10%</button>
-                            <button onclick="aplicarDescuento(15)" id="btn-15" class="btn-desc bg-zinc-900 border border-zinc-700/60 text-xs font-black py-2 rounded-xl text-zinc-200 hover:border-cyan-400 transition">15%</button>
-                            <button onclick="aplicarDescuento(20)" id="btn-20" class="btn-desc bg-zinc-900 border border-zinc-700/60 text-xs font-black py-2 rounded-xl text-zinc-200 hover:border-cyan-400 transition">20%</button>
-                            <button onclick="aplicarDescuento(0)" id="btn-0" class="btn-desc bg-rose-950/30 border border-rose-500/40 text-xs font-black py-2 rounded-xl text-rose-400 transition">Quitar</button>
+                            <button onclick="aplicarDescuento(10)" id="btn-10" class="btn-desc bg-zinc-900 border border-zinc-700/60 text-xs font-black py-2 rounded-xl text-zinc-200 hover:border-cyan-400">10%</button>
+                            <button onclick="aplicarDescuento(15)" id="btn-15" class="btn-desc bg-zinc-900 border border-zinc-700/60 text-xs font-black py-2 rounded-xl text-zinc-200 hover:border-cyan-400">15%</button>
+                            <button onclick="aplicarDescuento(20)" id="btn-20" class="btn-desc bg-zinc-900 border border-zinc-700/60 text-xs font-black py-2 rounded-xl text-zinc-200 hover:border-cyan-400">20%</button>
+                            <button onclick="aplicarDescuento(0)" id="btn-0" class="btn-desc bg-rose-950/30 border border-rose-500/40 text-xs font-black py-2 rounded-xl text-rose-400">Quitar</button>
                         </div>
                         <div class="flex gap-2 items-center pt-1">
                             <div class="relative flex-1">
                                 <input type="number" id="inputDescuentoManual" placeholder="Otro % (ej. 25, 30)" min="0" max="100" class="w-full input-dark px-3 py-2 rounded-lg text-xs pr-6">
                                 <span class="absolute right-3 top-2 text-xs text-zinc-500 font-bold">%</span>
                             </div>
-                            <button onclick="aplicarDescuentoManual()" class="bg-zinc-800 hover:bg-zinc-700 text-cyan-300 font-black text-xs px-3 py-2 rounded-xl border border-zinc-700 transition">Aplicar</button>
+                            <button onclick="aplicarDescuentoManual()" class="bg-zinc-800 hover:bg-zinc-700 text-cyan-300 font-black text-xs px-3 py-2 rounded-xl border border-zinc-700">Aplicar</button>
                         </div>
                     </div>
                 </div>
@@ -232,7 +237,7 @@
                     <div class="space-y-3">
                         <input type="number" id="inpIngresoCapital" placeholder="Monto ($) Ej. 1000000" class="w-full input-dark px-4 py-2.5 rounded-xl text-sm font-bold text-emerald-400">
                         <input type="text" id="inpConceptoCapital" placeholder="Concepto" class="w-full input-dark px-4 py-2.5 rounded-xl text-sm">
-                        <button onclick="ejecutarIngresoCapital()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-black py-2.5 rounded-xl text-xs uppercase transition">+ Añadir a Caja</button>
+                        <button onclick="ejecutarIngresoCapital()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-black py-2.5 rounded-xl text-xs uppercase">+ Añadir a Caja</button>
                     </div>
                 </div>
                 <div class="card-dark p-6 rounded-2xl space-y-4">
@@ -254,7 +259,7 @@
                             <input type="number" id="inpManualV8" placeholder="Stock V8" class="w-full input-dark px-3 py-1.5 rounded-lg text-xs font-bold text-white text-center">
                             <input type="number" id="inpManualV12" placeholder="Stock V12" class="w-full input-dark px-3 py-1.5 rounded-lg text-xs font-bold text-purple-400 text-center">
                         </div>
-                        <button onclick="ejecutarAjusteManualAlmacen()" class="w-full bg-rose-500 hover:bg-rose-400 text-black font-black py-2.5 rounded-xl text-xs uppercase mt-2 transition">💾 Guardar Cantidades</button>
+                        <button onclick="ejecutarAjusteManualAlmacen()" class="w-full bg-rose-500 hover:bg-rose-400 text-black font-black py-2.5 rounded-xl text-xs uppercase mt-2">💾 Guardar Cantidades</button>
                     </div>
                 </div>
             </div>
@@ -269,7 +274,7 @@
         <div id="seccion-combos" class="card-dark p-6 rounded-2xl space-y-6 hidden">
             <div>
                 <h2 class="text-2xl font-black text-cyan-400 uppercase">🛠️ COMPONENTES POR COMBO (PRECIOS FIJOS)</h2>
-                <p class="text-xs text-zinc-400">Tabla oficial AutoExotic. Los combos desglosan sus piezas y ajustan la mano de obra para cuadrar el precio pactado.</p>
+                <p class="text-xs text-zinc-400">Tabla oficial AutoExotic. Los combos requieren stock disponible de V8 o V12 según corresponda.</p>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-sm">
@@ -294,11 +299,11 @@
 
         <!-- MI HISTORIAL & PERFIL -->
         <div id="seccion-historial" class="space-y-6 hidden">
-            <div class="card-dark p-6 rounded-2xl flex flex-wrap justify-between items-center gap-6 border-l-4 border-cyan-400 bg-gradient-to-r from-cyan-950/20 via-zinc-950 to-zinc-950">
+            <div class="card-dark p-6 rounded-2xl flex flex-wrap justify-between items-center gap-6 border-l-4 border-cyan-400">
                 <div class="flex flex-wrap items-center gap-6">
                     <div class="relative group">
                         <div id="profileAvatarContainer"></div>
-                        <label for="inputSubirFotoPerfil" class="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center text-xs text-white font-bold opacity-0 group-hover:opacity-100 transition cursor-pointer text-center px-1 z-20">📷 Cambiar</label>
+                        <label for="inputSubirFotoPerfil" class="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center text-xs text-white font-bold opacity-0 group-hover:opacity-100 cursor-pointer text-center px-1 z-20">📷 Cambiar</label>
                         <input type="file" id="inputSubirFotoPerfil" accept="image/*" class="hidden" onchange="subirFotoPerfilTrabajador(event)">
                     </div>
                     <div class="space-y-1.5">
@@ -316,7 +321,7 @@
                                 <span id="lblPerfilXP" class="text-zinc-400">0 / 1,000 XP</span>
                             </div>
                             <div class="w-full bg-zinc-800 h-2.5 rounded-full overflow-hidden mt-1.5 border border-zinc-700/60">
-                                <div id="barraProgresoXPPerfil" class="bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 h-full w-0 transition-all duration-700"></div>
+                                <div id="barraProgresoXPPerfil" class="bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 h-full w-0"></div>
                             </div>
                         </div>
                     </div>
@@ -368,85 +373,36 @@
             <div id="topContenedor" class="space-y-4"></div>
         </div>
 
-        <!-- PANEL DE ASCENSOS REDISEÑADO Y ELEGANTE -->
+        <!-- PANEL DE ASCENSOS -->
         <div id="seccion-ascensos" class="space-y-5 hidden">
-            <!-- HERO DE ASCENSOS -->
             <div class="ascensos-hero p-6 rounded-2xl flex flex-wrap justify-between items-center gap-5">
                 <div class="space-y-1.5 relative z-10 max-w-2xl">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-[10px] font-black uppercase tracking-widest text-cyan-300">
-                        <span>⚡</span> Dirección General · Control de Plantilla
-                    </div>
-                    <h2 class="text-2xl font-black text-white uppercase tracking-wide">
-                        Postulaciones & <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">Ascensos Oficiales</span>
-                    </h2>
-                    <p class="text-xs text-zinc-400 leading-relaxed">
-                        Gestiona el escalafón completo de mayor a menor rango. Los cambios marcados se aplican automáticamente al cerrar la semana o al publicarlos ahora en Discord.
-                    </p>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-[10px] font-black uppercase tracking-widest text-cyan-300">⚡ Dirección General · Control de Plantilla</div>
+                    <h2 class="text-2xl font-black text-white uppercase">Postulaciones & <span class="text-cyan-400">Ascensos Oficiales</span></h2>
+                    <p class="text-xs text-zinc-400">Escalafón completo de mayor a menor rango. Los cambios marcados se aplican en el corte semanal o al publicar ahora.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5 relative z-10">
-                    <button onclick="togglePanelConfigDiscord()" class="bg-black/60 hover:bg-zinc-900 text-cyan-300 border border-cyan-500/35 font-black px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition">
-                        ⚙️ Config Discord
-                    </button>
-                    <button onclick="sincronizarTodosDiscord()" class="btn-discord px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider">
-                        🔄 Sync Nombres & Fotos
-                    </button>
-                    <button onclick="aplicarAscensosManualmenteAhora()" class="btn-ae-action px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider">
-                        📢 Aplicar y Publicar Ahora
-                    </button>
+                    <button onclick="togglePanelConfigDiscord()" class="bg-black/60 hover:bg-zinc-900 text-cyan-300 border border-cyan-500/35 font-black px-4 py-2.5 rounded-xl text-xs uppercase">⚙️ Config Discord</button>
+                    <button onclick="sincronizarTodosDiscord()" class="btn-discord px-4 py-2.5 rounded-xl text-xs uppercase">🔄 Sync Nombres & Fotos</button>
+                    <button onclick="aplicarAscensosManualmenteAhora()" class="btn-ae-action px-5 py-2.5 rounded-xl text-xs uppercase">📢 Aplicar y Publicar</button>
                 </div>
             </div>
 
-            <!-- TARJETAS KPI DE ASCENSOS -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div class="ascensos-kpi-card border-l-4 border-l-cyan-400">
-                    <div class="flex justify-between items-center">
-                        <span class="text-[10px] font-black text-zinc-400 uppercase tracking-wider">Total Plantilla</span>
-                        <span class="text-lg">👷</span>
-                    </div>
-                    <div id="kpiAscTotal" class="text-2xl font-black text-white mt-1">0</div>
-                    <p class="text-[11px] text-zinc-500 mt-0.5">Trabajadores registrados</p>
-                </div>
-                <div class="ascensos-kpi-card border-l-4 border-l-emerald-400">
-                    <div class="flex justify-between items-center">
-                        <span class="text-[10px] font-black text-emerald-400 uppercase tracking-wider">Ascensos Pendientes</span>
-                        <span class="text-lg">🚀</span>
-                    </div>
-                    <div id="kpiAscPromos" class="text-2xl font-black text-emerald-400 mt-1">0</div>
-                    <p class="text-[11px] text-zinc-500 mt-0.5">Listos para subir de rango</p>
-                </div>
-                <div class="ascensos-kpi-card border-l-4 border-l-rose-400">
-                    <div class="flex justify-between items-center">
-                        <span class="text-[10px] font-black text-rose-400 uppercase tracking-wider">Ajustes / Bajas</span>
-                        <span class="text-lg">⚖️</span>
-                    </div>
-                    <div id="kpiAscAjustesBajas" class="text-2xl font-black text-rose-400 mt-1">0</div>
-                    <p class="text-[11px] text-zinc-500 mt-0.5">Degradaciones o bajas</p>
-                </div>
-                <div class="ascensos-kpi-card border-l-4 border-l-amber-400">
-                    <div class="flex justify-between items-center">
-                        <span class="text-[10px] font-black text-amber-300 uppercase tracking-wider">Disponibilidad</span>
-                        <span class="text-lg">🟢</span>
-                    </div>
-                    <div class="flex items-baseline gap-2 mt-1">
-                        <span id="kpiAscActivos" class="text-2xl font-black text-white">0</span>
-                        <span id="kpiAscAusencias" class="text-xs font-bold text-yellow-400">0 ausencias</span>
-                    </div>
-                    <p class="text-[11px] text-zinc-500 mt-0.5">Estado operativo actual</p>
-                </div>
+                <div class="ascensos-kpi-card border-l-4 border-l-cyan-400"><span class="text-[10px] font-black text-zinc-400 uppercase">Total Plantilla</span><div id="kpiAscTotal" class="text-2xl font-black text-white mt-1">0</div></div>
+                <div class="ascensos-kpi-card border-l-4 border-l-emerald-400"><span class="text-[10px] font-black text-emerald-400 uppercase">Ascensos Pendientes</span><div id="kpiAscPromos" class="text-2xl font-black text-emerald-400 mt-1">0</div></div>
+                <div class="ascensos-kpi-card border-l-4 border-l-rose-400"><span class="text-[10px] font-black text-rose-400 uppercase">Ajustes / Bajas</span><div id="kpiAscAjustesBajas" class="text-2xl font-black text-rose-400 mt-1">0</div></div>
+                <div class="ascensos-kpi-card border-l-4 border-l-amber-400"><span class="text-[10px] font-black text-amber-300 uppercase">Disponibilidad</span><div class="flex items-baseline gap-2 mt-1"><span id="kpiAscActivos" class="text-2xl font-black text-white">0</span><span id="kpiAscAusencias" class="text-xs font-bold text-yellow-400">0 ausencias</span></div></div>
             </div>
 
-            <!-- PANEL DESPLEGABLE DE CONFIGURACIÓN DISCORD -->
-            <div id="panelConfigDiscord" class="card-dark p-6 rounded-2xl border border-cyan-500/35 space-y-4 hidden tab-content-anim">
+            <div id="panelConfigDiscord" class="card-dark p-6 rounded-2xl border border-cyan-500/35 space-y-4 hidden">
                 <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
-                    <div>
-                        <h3 class="text-sm font-black text-cyan-300 uppercase">🔗 CONFIGURACIÓN DE DISCORD (WEBHOOK, SERVIDOR E IDs DE ROLES)</h3>
-                        <p class="text-[11px] text-zinc-400">El Webhook menciona estos roles al publicar el reporte de ascensos. El Guild ID permite sincronizar nombres y fotos.</p>
-                    </div>
+                    <h3 class="text-sm font-black text-cyan-300 uppercase">🔗 CONFIGURACIÓN DE ASCENSOS Y ROLES DISCORD</h3>
                     <button onclick="togglePanelConfigDiscord()" class="text-xs text-zinc-400 hover:text-white font-bold">✕ Cerrar</button>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div><label class="block text-[11px] font-black text-indigo-300 uppercase mb-1">ID del Servidor de Discord (Guild ID)</label><input type="text" id="cfg_guild_id" placeholder="Ej. 123456789012345678" class="w-full input-dark px-3.5 py-2 rounded-xl text-xs font-mono text-indigo-300"></div>
-                    <div><label class="block text-[11px] font-black text-cyan-300 uppercase mb-1">URL del Webhook del Canal de Ascensos</label><input type="text" id="cfg_webhook_url" placeholder="https://discord.com/api/webhooks/..." class="w-full input-dark px-3.5 py-2 rounded-xl text-xs font-mono text-emerald-400"></div>
+                    <div><label class="block text-[11px] font-black text-indigo-300 uppercase mb-1">ID del Servidor (Guild ID)</label><input type="text" id="cfg_guild_id" placeholder="Ej. 123456789012345678" class="w-full input-dark px-3.5 py-2 rounded-xl text-xs font-mono text-indigo-300"></div>
+                    <div><label class="block text-[11px] font-black text-cyan-300 uppercase mb-1">URL del Webhook de Ascensos</label><input type="text" id="cfg_webhook_url" placeholder="https://discord.com/api/webhooks/..." class="w-full input-dark px-3.5 py-2 rounded-xl text-xs font-mono text-emerald-400"></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                     <div><label class="block text-[10px] font-black text-amber-300 uppercase mb-1">Jefe (0%)</label><input type="text" id="cfg_rol_jefe" placeholder="ID Rol Jefe" class="w-full input-dark px-3 py-1.5 rounded-lg text-xs font-mono"></div>
@@ -459,14 +415,13 @@
                     <div><label class="block text-[10px] font-black text-emerald-400 uppercase mb-1">En Pruebas (30%)</label><input type="text" id="cfg_rol_pruebas" placeholder="ID Rol Pruebas" class="w-full input-dark px-3 py-1.5 rounded-lg text-xs font-mono"></div>
                     <div><label class="block text-[10px] font-black text-red-400 uppercase mb-1">Ciudadano (Baja)</label><input type="text" id="cfg_rol_ciudadano" placeholder="ID Rol Ciudadano" class="w-full input-dark px-3 py-1.5 rounded-lg text-xs font-mono border-red-500/40"></div>
                 </div>
-                <button onclick="guardarConfiguracionDiscord()" class="w-full btn-ae-action py-2.5 rounded-xl text-xs uppercase tracking-wider">💾 Guardar Configuración de Discord</button>
+                <button onclick="guardarConfiguracionDiscord()" class="w-full btn-ae-action py-2.5 rounded-xl text-xs uppercase">💾 Guardar Configuración de Ascensos</button>
             </div>
 
-            <!-- BARRA DE BÚSQUEDA Y FILTROS DE ASCENSOS -->
             <div class="card-dark p-3.5 rounded-2xl flex flex-wrap justify-between items-center gap-3">
                 <div class="relative flex-1 min-w-[220px]">
                     <span class="absolute left-3.5 top-2.5 text-xs text-zinc-500">🔍</span>
-                    <input type="text" id="inpBuscarAscensos" oninput="filtrarTablaAscensos()" placeholder="Buscar trabajador por nombre o Discord ID..." class="w-full input-dark pl-9 pr-4 py-2 rounded-xl text-xs font-medium">
+                    <input type="text" id="inpBuscarAscensos" oninput="filtrarTablaAscensos()" placeholder="Buscar trabajador por nombre o Discord ID..." class="w-full input-dark pl-9 pr-4 py-2 rounded-xl text-xs">
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button onclick="cambiarFiltroAscensos('todos')" id="filtroAsc_todos" class="filter-pill-btn active">Todos</button>
@@ -476,7 +431,6 @@
                 </div>
             </div>
 
-            <!-- TABLA ELEGANTE DE ASCENSOS -->
             <div class="tabla-ascensos-wrapper">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
@@ -496,6 +450,73 @@
             </div>
         </div>
 
+        <!-- NUEVA SECCIÓN: CANALES DE LOGS EN DISCORD -->
+        <div id="seccion-logs" class="space-y-6 hidden">
+            <div class="ascensos-hero p-6 rounded-2xl space-y-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-[10px] font-black uppercase tracking-widest text-indigo-300">📡 Bot AutoExotic · Auditoría Automática</div>
+                <h2 class="text-2xl font-black text-white uppercase">Canales de <span class="text-cyan-400">Logs en Discord</span></h2>
+                <p class="text-xs text-zinc-400 max-w-2xl">
+                    Pega el <strong>ID del canal</strong> (para que envíe directo tu Bot) o la <strong>URL de un Webhook</strong>. Cada venta y cada movimiento de motores V8/V12 quedará registrado automáticamente en Discord.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- CANAL #ventas-hechas -->
+                <div class="card-dark p-6 rounded-2xl border border-cyan-500/35 space-y-4">
+                    <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                        <div>
+                            <h3 class="text-base font-black text-cyan-400 uppercase">🧾 Canal #ventas-hechas</h3>
+                            <p class="text-xs text-zinc-400 mt-0.5">Registra cada orden completada en tiempo real.</p>
+                        </div>
+                        <span class="text-2xl">🧾</span>
+                    </div>
+                    <div class="bg-black/60 p-3.5 rounded-xl border border-zinc-800 text-[11px] text-zinc-300 space-y-1">
+                        <div class="font-black text-cyan-300 uppercase mb-1">Qué envía automáticamente:</div>
+                        <div>• Mecánico (@mención) y Cliente atendido</div>
+                        <div>• Fecha y hora exacta del registro</div>
+                        <div>• Lista detallada de piezas/combos y precios unitarios</div>
+                        <div>• Subtotal, descuento, costo fábrica, ganancia, comisión y <strong>Total Cobrado</strong></div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-black text-cyan-300 uppercase mb-1.5">ID del Canal (#ventas-hechas) o URL Webhook</label>
+                        <input type="text" id="inpLogCanalVentas" placeholder="Ej. 123456789012345678 o https://discord.com/api/webhooks/..." class="w-full input-dark px-3.5 py-2.5 rounded-xl text-xs font-mono text-cyan-300">
+                    </div>
+                    <button onclick="probarLogDiscord('ventas')" class="w-full bg-zinc-900 hover:bg-zinc-800 border border-cyan-500/40 text-cyan-300 font-black py-2.5 rounded-xl text-xs uppercase">
+                        🧪 Enviar Mensaje de Prueba a #ventas-hechas
+                    </button>
+                </div>
+
+                <!-- CANAL LOG MOTORES V8 / V12 -->
+                <div class="card-dark p-6 rounded-2xl border border-purple-500/35 space-y-4">
+                    <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                        <div>
+                            <h3 class="text-base font-black text-purple-300 uppercase">⚙️ Canal Log de Motores (V8 / V12)</h3>
+                            <p class="text-xs text-zinc-400 mt-0.5">Control de compras a fábrica, gasto en ventas y alertas de stock.</p>
+                        </div>
+                        <span class="text-2xl">📦</span>
+                    </div>
+                    <div class="bg-black/60 p-3.5 rounded-xl border border-zinc-800 text-[11px] text-zinc-300 space-y-1">
+                        <div class="font-black text-purple-300 uppercase mb-1">Qué envía automáticamente:</div>
+                        <div>• Quién compró motores <strong>V8</strong> o <strong>V12</strong>, cantidad y costo</div>
+                        <div>• Cada salida de V8/V12 al venderse (antes ➔ después)</div>
+                        <div>• Alertas en rojo cuando el stock queda bajo o en <strong>0 (Agotado)</strong></div>
+                        <div>• Auditoría de ajustes manuales de almacén</div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-black text-purple-300 uppercase mb-1.5">ID del Canal (Log Motores) o URL Webhook</label>
+                        <input type="text" id="inpLogCanalMotores" placeholder="Ej. 123456789012345678 o https://discord.com/api/webhooks/..." class="w-full input-dark px-3.5 py-2.5 rounded-xl text-xs font-mono text-purple-300">
+                    </div>
+                    <button onclick="probarLogDiscord('motores')" class="w-full bg-zinc-900 hover:bg-zinc-800 border border-purple-500/40 text-purple-300 font-black py-2.5 rounded-xl text-xs uppercase">
+                        🧪 Enviar Mensaje de Prueba al Log de Motores
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="guardarConfigLogsDiscord()" class="w-full btn-ae-action py-3.5 rounded-2xl text-sm uppercase tracking-wider">
+                💾 Guardar Canales de Logs de Discord
+            </button>
+        </div>
+
         <!-- PANEL ADMIN -->
         <div id="seccion-admin" class="space-y-6 hidden">
             <div class="card-dark p-6 rounded-2xl border-2 border-rose-500/40 bg-rose-950/20 flex flex-wrap justify-between items-center gap-4">
@@ -503,16 +524,16 @@
                     <h3 class="text-lg font-black text-rose-400 uppercase">🚨 CORTE SEMANAL Y REINICIO DE FACTURAS</h3>
                     <p class="text-xs text-zinc-400 mt-1">Limpia todas las facturas y aplica ascensos manteniendo cuentas, puntos e imágenes intactas.</p>
                 </div>
-                <button onclick="ejecutarReinicioSemanal()" class="bg-rose-600 hover:bg-rose-500 text-white font-black px-5 py-3 rounded-xl text-xs uppercase transition shadow-lg shadow-rose-600/25">🔄 Reiniciar Semana / Pagar</button>
+                <button onclick="ejecutarReinicioSemanal()" class="bg-rose-600 hover:bg-rose-500 text-white font-black px-5 py-3 rounded-xl text-xs uppercase">🔄 Reiniciar Semana / Pagar</button>
             </div>
 
             <div class="card-dark p-6 rounded-2xl border border-cyan-500/40 space-y-4">
                 <div class="flex flex-wrap justify-between items-center gap-3 border-b border-zinc-800 pb-3">
                     <div>
                         <h3 class="text-lg font-black text-cyan-400 uppercase">🖼️ FOTOS DE COMPONENTES (CALCULADORA Y TIENDA)</h3>
-                        <p class="text-xs text-zinc-400">Sube una imagen desde tu PC o pega un enlace directo para cada pieza. Se refleja al instante en la calculadora.</p>
+                        <p class="text-xs text-zinc-400">Sube una imagen desde tu PC o pega un enlace directo para cada pieza.</p>
                     </div>
-                    <button onclick="toggleGestorFotosPiezas()" id="btnToggleFotosPiezas" class="bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 font-black px-4 py-2 rounded-xl text-xs uppercase transition">📂 Abrir Gestor de Fotos</button>
+                    <button onclick="toggleGestorFotosPiezas()" id="btnToggleFotosPiezas" class="bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 font-black px-4 py-2 rounded-xl text-xs uppercase">📂 Abrir Gestor de Fotos</button>
                 </div>
                 <div id="listaFotosPiezasAdmin" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 hidden"></div>
             </div>
@@ -522,7 +543,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-black/60 p-4 rounded-xl border border-zinc-800">
                     <input type="text" id="inpNombreConvenio" placeholder="Facción (Ej. LSPD / EMS)" class="w-full input-dark px-3 py-2 rounded-lg text-xs font-bold uppercase">
                     <input type="number" id="inpPorcentajeConvenio" min="1" max="50" placeholder="Descuento % (1-50)" class="w-full input-dark px-3 py-2 rounded-lg text-xs font-bold text-amber-400">
-                    <button onclick="guardarNuevoConvenio()" class="w-full bg-amber-500 hover:bg-amber-400 text-black font-black py-2 rounded-lg text-xs uppercase transition">+ Agregar Convenio</button>
+                    <button onclick="guardarNuevoConvenio()" class="w-full bg-amber-500 hover:bg-amber-400 text-black font-black py-2 rounded-lg text-xs uppercase">+ Agregar Convenio</button>
                 </div>
                 <div id="listaConveniosAdmin" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
             </div>
@@ -536,7 +557,7 @@
                 <div class="flex flex-wrap justify-between items-center gap-4">
                     <div>
                         <h2 class="text-2xl font-black text-white uppercase">👑 JERARQUÍA, RANGOS Y VINCULACIÓN DISCORD</h2>
-                        <p class="text-xs text-zinc-400 mt-0.5">Vincula cuentas ya creadas a su Discord ID para mantener su progreso y sincronizar su nombre y foto desde Discord (los rangos siempre se controlan aquí).</p>
+                        <p class="text-xs text-zinc-400 mt-0.5">Vincula cuentas ya creadas a su Discord ID para mantener su progreso y sincronizar nombre y foto.</p>
                     </div>
                     <button onclick="sincronizarTodosDiscord()" class="btn-discord px-4 py-2 rounded-xl text-xs uppercase">🔄 Sync Nombres & Fotos</button>
                 </div>
@@ -577,20 +598,20 @@
         </div>
     </div>
 
-    <!-- MODALES CON ANIMACIÓN -->
-    <div id="modalTransferir" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <!-- MODALES -->
+    <div id="modalTransferir" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50 hidden">
         <div class="card-dark modal-panel-anim p-6 rounded-2xl max-w-sm w-full space-y-4 border border-cyan-500/30">
             <h3 class="text-lg font-black text-cyan-400 uppercase">🔁 Transferir Orden</h3>
             <p class="text-xs text-zinc-400" id="txtTransferirDetalle"></p>
             <select id="selNuevoTrabajador" class="w-full input-dark px-3 py-2 rounded-lg text-xs font-bold text-white"></select>
             <div class="flex gap-2 pt-2">
-                <button onclick="cerrarModalTransferir()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-2 rounded-xl text-xs uppercase transition">Cancelar</button>
+                <button onclick="cerrarModalTransferir()" class="flex-1 bg-zinc-800 text-white font-bold py-2 rounded-xl text-xs uppercase">Cancelar</button>
                 <button onclick="confirmarTransferencia()" class="flex-1 btn-ae-action py-2 rounded-xl text-xs uppercase">Transferir</button>
             </div>
         </div>
     </div>
 
-    <div id="modalAviso" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div id="modalAviso" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50 hidden">
         <div class="card-dark modal-panel-anim p-6 rounded-2xl max-w-sm w-full space-y-4 border border-cyan-500/25 text-center">
             <div id="modalAvisoIcono" class="w-12 h-12 bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 rounded-full flex items-center justify-center mx-auto text-2xl">⚠️</div>
             <div>
@@ -601,7 +622,7 @@
         </div>
     </div>
 
-    <div id="modalExito" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div id="modalExito" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50 hidden">
         <div class="card-dark modal-panel-anim p-6 rounded-2xl max-w-sm w-full space-y-5 border border-emerald-500/35 text-center">
             <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full flex items-center justify-center mx-auto text-2xl">✓</div>
             <div>

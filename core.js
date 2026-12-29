@@ -1,7 +1,7 @@
 // ==========================================
-// NÚCLEO GLOBAL, AUTH DISCORD, SOCKET & UI
+// NÚCLEO GLOBAL OPTIMIZADO, MODO RENDIMIENTO & AUTH
 // ==========================================
-const socket = io();
+const socket = io({ transports: ['websocket', 'polling'] });
 
 const RANGOS_JERARQUIA = {
     jefe:      { orden: 8, label: '『👑』 Jefe (0%)',             colorTexto: 'text-amber-300',   comision: 0 },
@@ -16,15 +16,15 @@ const RANGOS_JERARQUIA = {
 };
 
 const LOL_RANKS_CONFIG = {
-    iron:        { key: 'iron',        nombre: 'Hierro (Iron)',              color: '#57585c', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 8L74 24L68 66L50 90L32 66L26 24L50 8Z" fill="#2d2e30" stroke="#71717a" stroke-width="3"/><circle cx="50" cy="48" r="6" fill="#71717a"/></svg>` },
-    bronze:      { key: 'bronze',      nombre: 'Bronce (Bronze)',            color: '#a86238', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 6L78 22L70 68L50 92L30 68L22 22L50 6Z" fill="#451a03" stroke="#b45309" stroke-width="3.5"/><polygon points="50,22 62,38 78,40 65,54 68,70 50,60 32,70 35,54 22,40 38,38" fill="#d97706"/></svg>` },
-    silver:      { key: 'silver',      nombre: 'Plata (Silver)',             color: '#cfd8dc', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 5L80 20L72 70L50 94L28 70L20 20L50 5Z" fill="#334155" stroke="#94a3b8" stroke-width="3.5"/><polygon points="50,20 70,42 50,75 30,42" fill="#cbd5e1"/><circle cx="50" cy="46" r="7" fill="#ffffff"/></svg>` },
-    gold:        { key: 'gold',        nombre: 'Oro (Gold)',                 color: '#f59e0b', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 4L84 18L75 72L50 95L25 72L16 18L50 4Z" fill="#713f12" stroke="#f59e0b" stroke-width="4"/><polygon points="50,18 64,36 82,38 68,52 72,70 50,60 28,70 32,52 18,38 36,36" fill="#fbbf24"/><circle cx="50" cy="46" r="8" fill="#fffbeb"/></svg>` },
-    emerald:     { key: 'emerald',     nombre: 'Esmeralda (Emerald)',        color: '#10b981', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 4L86 18L78 74L50 96L22 74L14 18L50 4Z" fill="#064e3b" stroke="#34d399" stroke-width="4"/><polygon points="50,18 72,42 50,76 28,42" fill="#10b981"/><circle cx="50" cy="46" r="9" fill="#a7f3d0"/></svg>` },
-    diamond:     { key: 'diamond',     nombre: 'Diamante (Diamond)',         color: '#38bdf8', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L88 16L80 76L50 98L20 76L12 16L50 2Z" fill="#0c4a6e" stroke="#38bdf8" stroke-width="4"/><polygon points="50,14 80,40 50,82 20,40" fill="#0284c7"/><circle cx="50" cy="45" r="9" fill="#ffffff"/></svg>` },
-    master:      { key: 'master',      nombre: 'Master (Maestro)',           color: '#c084fc', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L90 16L82 78L50 99L18 78L10 16L50 2Z" fill="#3b0764" stroke="#c084fc" stroke-width="4.5"/><polygon points="50,14 78,38 50,84 22,38" fill="#9333ea"/><circle cx="50" cy="45" r="10" fill="#f3e8ff"/></svg>` },
-    grandmaster: { key: 'grandmaster', nombre: 'Grandmaster (Gran Maestro)', color: '#ef4444', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L92 15L84 80L50 100L16 80L8 15L50 2Z" fill="#450a0a" stroke="#ef4444" stroke-width="5"/><polygon points="50,14 82,40 50,86 18,40" fill="#dc2626"/><circle cx="50" cy="45" r="11" fill="#ffffff"/></svg>` },
-    challenger:  { key: 'challenger',  nombre: 'Challenger 👑 (Retador)',    color: '#facc15', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 0L94 14L86 82L50 100L14 82L6 14L50 0Z" fill="#422006" stroke="#facc15" stroke-width="5"/><polygon points="50,12 86,38 50,88 14,38" fill="#eab308"/><circle cx="50" cy="45" r="12" fill="#ffffff"/></svg>` }
+    iron:        { key: 'iron',        nombre: 'Hierro (Iron)',              crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 8L74 24L68 66L50 90L32 66L26 24L50 8Z" fill="#2d2e30" stroke="#71717a" stroke-width="3"/><circle cx="50" cy="48" r="6" fill="#71717a"/></svg>` },
+    bronze:      { key: 'bronze',      nombre: 'Bronce (Bronze)',            crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 6L78 22L70 68L50 92L30 68L22 22L50 6Z" fill="#451a03" stroke="#b45309" stroke-width="3.5"/><polygon points="50,22 62,38 78,40 65,54 68,70 50,60 32,70 35,54 22,40 38,38" fill="#d97706"/></svg>` },
+    silver:      { key: 'silver',      nombre: 'Plata (Silver)',             crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 5L80 20L72 70L50 94L28 70L20 20L50 5Z" fill="#334155" stroke="#94a3b8" stroke-width="3.5"/><polygon points="50,20 70,42 50,75 30,42" fill="#cbd5e1"/><circle cx="50" cy="46" r="7" fill="#ffffff"/></svg>` },
+    gold:        { key: 'gold',        nombre: 'Oro (Gold)',                 crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 4L84 18L75 72L50 95L25 72L16 18L50 4Z" fill="#713f12" stroke="#f59e0b" stroke-width="4"/><polygon points="50,18 64,36 82,38 68,52 72,70 50,60 28,70 32,52 18,38 36,36" fill="#fbbf24"/><circle cx="50" cy="46" r="8" fill="#fffbeb"/></svg>` },
+    emerald:     { key: 'emerald',     nombre: 'Esmeralda (Emerald)',        crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 4L86 18L78 74L50 96L22 74L14 18L50 4Z" fill="#064e3b" stroke="#34d399" stroke-width="4"/><polygon points="50,18 72,42 50,76 28,42" fill="#10b981"/><circle cx="50" cy="46" r="9" fill="#a7f3d0"/></svg>` },
+    diamond:     { key: 'diamond',     nombre: 'Diamante (Diamond)',         crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L88 16L80 76L50 98L20 76L12 16L50 2Z" fill="#0c4a6e" stroke="#38bdf8" stroke-width="4"/><polygon points="50,14 80,40 50,82 20,40" fill="#0284c7"/><circle cx="50" cy="45" r="9" fill="#ffffff"/></svg>` },
+    master:      { key: 'master',      nombre: 'Master (Maestro)',           crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L90 16L82 78L50 99L18 78L10 16L50 2Z" fill="#3b0764" stroke="#c084fc" stroke-width="4.5"/><polygon points="50,14 78,38 50,84 22,38" fill="#9333ea"/><circle cx="50" cy="45" r="10" fill="#f3e8ff"/></svg>` },
+    grandmaster: { key: 'grandmaster', nombre: 'Grandmaster (Gran Maestro)', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L92 15L84 80L50 100L16 80L8 15L50 2Z" fill="#450a0a" stroke="#ef4444" stroke-width="5"/><polygon points="50,14 82,40 50,86 18,40" fill="#dc2626"/><circle cx="50" cy="45" r="11" fill="#ffffff"/></svg>` },
+    challenger:  { key: 'challenger',  nombre: 'Challenger 👑 (Retador)',    crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 0L94 14L86 82L50 100L14 82L6 14L50 0Z" fill="#422006" stroke="#facc15" stroke-width="5"/><polygon points="50,12 86,38 50,88 14,38" fill="#eab308"/><circle cx="50" cy="45" r="12" fill="#ffffff"/></svg>` }
 };
 
 const categoriaConfig = {
@@ -62,19 +62,19 @@ const catalogo = [
     { id: 13, categoria: 'NEUMÁTICOS', emoji: '🛞', nombre: 'Semi-Slick', venta: 6000, costo: 3500 },
     { id: 14, categoria: 'NEUMÁTICOS', emoji: '🛞', nombre: 'Offroad', venta: 6500, costo: 4500 },
     {
-        id: 18, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V8 PRO', venta: 140000, costo: 95000, esCombo: true,
+        id: 18, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V8 PRO', venta: 140000, costo: 95000, esCombo: true, requiereMotor: 'v8',
         componentes: [{ id: 8, cantidad: 1 }, { id: 15, cantidad: 1 }, { id: 9, cantidad: 1 }, { id: 12, cantidad: 1 }, { id: 29, cantidad: 1 }, { id: 1, cantidad: 3 }, { id: 99, cantidad: 1, nombrePersonalizado: 'Mano de Obra / Instalación V8 PRO', ventaPersonalizada: 11500, costoPersonalizado: 0, noDescuento: true }]
     },
     {
-        id: 19, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V8', venta: 100000, costo: 67000, esCombo: true,
+        id: 19, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V8', venta: 100000, costo: 67000, esCombo: true, requiereMotor: 'v8',
         componentes: [{ id: 8, cantidad: 1 }, { id: 15, cantidad: 1 }, { id: 9, cantidad: 1 }, { id: 12, cantidad: 1 }, { id: 29, cantidad: 1 }, { id: 99, cantidad: 1, nombrePersonalizado: 'Mano de Obra / Instalación V8', ventaPersonalizada: 1500, costoPersonalizado: 0, noDescuento: true }]
     },
     {
-        id: 20, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V12', venta: 550000, costo: 327000, esCombo: true,
+        id: 20, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V12', venta: 550000, costo: 327000, esCombo: true, requiereMotor: 'v12',
         componentes: [{ id: 7, cantidad: 1 }, { id: 15, cantidad: 1 }, { id: 9, cantidad: 1 }, { id: 12, cantidad: 1 }, { id: 29, cantidad: 1 }, { id: 99, cantidad: 1, nombrePersonalizado: 'Mano de Obra / Instalación V12', ventaPersonalizada: 1500, costoPersonalizado: 0, noDescuento: true }]
     },
     {
-        id: 21, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V12 PRO (RENDIMIENTOS)', venta: 580000, costo: 348000, esCombo: true,
+        id: 21, categoria: 'COMBOS (PRECIOS FIJOS)', emoji: '📦', nombre: 'FULL TUNNING V12 PRO (RENDIMIENTOS)', venta: 580000, costo: 348000, esCombo: true, requiereMotor: 'v12',
         componentes: [{ id: 7, cantidad: 1 }, { id: 15, cantidad: 1 }, { id: 9, cantidad: 1 }, { id: 12, cantidad: 1 }, { id: 29, cantidad: 1 }, { id: 1, cantidad: 3 }, { id: 99, cantidad: 1, nombrePersonalizado: 'Mano de Obra / Instalación V12 PRO', ventaPersonalizada: 1500, costoPersonalizado: 0, noDescuento: true }]
     }
 ];
@@ -91,29 +91,58 @@ let usuariosAdminGlobal = [];
 let facturaIdParaTransferir = null;
 let usuariosOnlineSet = new Set();
 let piezasImagenes = {};
+let stockMotores = { stock_v8: 0, stock_v12: 0 };
 let zonaHorariaActiva = localStorage.getItem('ae_timezone') || 'America/Mexico_City';
+let modoRendimiento = localStorage.getItem('ae_perf_mode') === '1';
 
+// Helper centralizado de peticiones autenticadas (evita fugas y fallos de sesión)
 function getAuthHeaders() {
     const token = localStorage.getItem('ae_auth_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-(function crearFaviconCircular() {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.src = "/logo.png";
-    img.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = 64; c.height = 64;
-        const ctx = c.getContext("2d");
-        ctx.beginPath(); ctx.arc(32, 32, 32, 0, Math.PI * 2, true); ctx.closePath(); ctx.clip();
-        ctx.drawImage(img, 0, 0, 64, 64);
-        const fav = document.getElementById("dynamic-favicon");
-        if (fav) fav.href = c.toDataURL("image/png");
-    };
-})();
+function apiFetch(url, options = {}) {
+    const headers = { ...getAuthHeaders(), ...(options.headers || {}) };
+    if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+    }
+    return fetch(url, {
+        credentials: 'same-origin',
+        ...options,
+        headers
+    });
+}
 
+// ==========================================
+// ⚡ MODO RENDIMIENTO PARA PCs BÁSICAS
+// ==========================================
+function aplicarModoRendimiento(activo) {
+    modoRendimiento = Boolean(activo);
+    localStorage.setItem('ae_perf_mode', modoRendimiento ? '1' : '0');
+    document.body.classList.toggle('modo-rendimiento', modoRendimiento);
+
+    const btn = document.getElementById('btnModoRendimiento');
+    const txt = document.getElementById('txtModoRendimiento');
+    if (btn && txt) {
+        txt.innerText = modoRendimiento ? 'Modo Rendimiento: ON' : 'Modo Rendimiento: OFF';
+        btn.className = modoRendimiento
+            ? 'px-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider border border-emerald-400 bg-emerald-500/20 text-emerald-300 flex items-center gap-1.5'
+            : 'px-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-cyan-400 hover:text-cyan-300 flex items-center gap-1.5';
+    }
+}
+
+function toggleModoRendimiento() {
+    aplicarModoRendimiento(!modoRendimiento);
+}
+
+function lanzarConfeti(opts) {
+    if (modoRendimiento || typeof confetti !== 'function') return;
+    confetti(opts);
+}
+
+// Reloj optimizado (se detiene si el usuario cambia de pestaña para ahorrar CPU)
 function actualizarRelojesMultiZona() {
+    if (document.hidden) return;
     const ahora = new Date();
     const op = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
     const mx = document.getElementById('relojMexico');
@@ -124,7 +153,40 @@ function actualizarRelojesMultiZona() {
     if (ar) ar.innerText = ahora.toLocaleTimeString('es-AR', { ...op, timeZone: 'America/Argentina/Buenos_Aires' });
 }
 setInterval(actualizarRelojesMultiZona, 1000);
-actualizarRelojesMultiZona();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizarRelojesMultiZona(); });
+
+// Stock en vivo para la calculadora
+async function cargarStockMotores() {
+    if (!usuarioActual) return;
+    try {
+        const res = await apiFetch('/api/almacen/stock-motores', { cache: 'no-store' });
+        if (res.ok) {
+            stockMotores = await res.json();
+            actualizarIndicadorStockCalculadora();
+        }
+    } catch {}
+}
+
+function actualizarIndicadorStockCalculadora() {
+    const elV8 = document.getElementById('calcStockV8');
+    const elV12 = document.getElementById('calcStockV12');
+    const v8 = Number(stockMotores.stock_v8) || 0;
+    const v12 = Number(stockMotores.stock_v12) || 0;
+
+    if (elV8) {
+        elV8.innerText = v8 > 0 ? `🔵 V8: ${v8} disp.` : '🚫 V8: AGOTADO (0)';
+        elV8.className = v8 > 0
+            ? 'px-3 py-1 rounded-lg bg-blue-500/15 border border-blue-500/35 text-blue-300'
+            : 'px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300';
+    }
+    if (elV12) {
+        elV12.innerText = v12 > 0 ? `🟣 V12: ${v12} disp.` : '🚫 V12: AGOTADO (0)';
+        elV12.className = v12 > 0
+            ? 'px-3 py-1 rounded-lg bg-purple-500/15 border border-purple-500/35 text-purple-300'
+            : 'px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300';
+    }
+    if (typeof renderCatalogo === 'function') renderCatalogo();
+}
 
 function obtenerRankInfoPorNivel(nivel) {
     if (nivel >= 90) return LOL_RANKS_CONFIG.challenger;
@@ -139,7 +201,7 @@ function obtenerRankInfoPorNivel(nivel) {
 }
 
 function renderLolAvatar(avatarUrl, nivel, sizePx = 64) {
-    return `<img src="${avatarUrl || '/logo.png'}" class="avatar-clean" style="width:${sizePx}px;height:${sizePx}px;" onerror="this.src='/logo.png'" />`;
+    return `<img src="${avatarUrl || '/logo.png'}" loading="lazy" decoding="async" class="avatar-clean" style="width:${sizePx}px;height:${sizePx}px;" onerror="this.src='/logo.png'" />`;
 }
 
 function obtenerAvatarTrabajador(usuarioId) {
@@ -277,14 +339,14 @@ function generarMedallas(facturas, totalVendido, usuarioId) {
 
 function generarRibbonBarHTML(medallas) {
     const chips = medallas.filter(m => m.activa).map(m => `<span class="ribbon-chip ${m.colorRibbon}" title="${m.titulo}: ${m.desc}"></span>`).join('');
-    return `<div class="ribbon-bar" title="Pasador de Medallas">${chips || '<span class="text-[9px] text-zinc-600 px-1 italic">Sin medallas</span>'}</div>`;
+    return `<div class="ribbon-bar">${chips || '<span class="text-[9px] text-zinc-600 px-1 italic">Sin medallas</span>'}</div>`;
 }
 
 function generarMedallasTopHTML(medallas) {
     const badges = medallas.filter(m => m.activa).map(m => `
         <div class="top-medal-badge border ${m.colorBorde}" title="${m.titulo}: ${m.desc}">
             <span class="text-xs leading-none">${m.icon}</span>
-            <span class="text-[10px] font-black uppercase tracking-wider">${m.titulo}</span>
+            <span class="text-[10px] font-black uppercase">${m.titulo}</span>
         </div>`).join('');
     return `<div class="flex flex-wrap items-center gap-1.5 mt-2">${badges || '<span class="text-[10px] text-zinc-500 italic">Sin condecoraciones</span>'}</div>`;
 }
@@ -304,17 +366,17 @@ function mostrarLiveFeedVenta(trabajador, cliente, total) {
     const feed = document.getElementById('liveFeedVentas');
     document.getElementById('liveFeedTexto').innerText = `¡${trabajador} acaba de cerrar una orden de $${total.toLocaleString()} para ${cliente}!`;
     feed.classList.remove('hidden');
-    setTimeout(() => feed.classList.add('hidden'), 6500);
+    setTimeout(() => feed.classList.add('hidden'), 6000);
 }
 
 async function cargarImagenesPiezas() {
     try {
-        const res = await fetch('/api/piezas/imagenes', { cache: 'no-store' });
+        const res = await fetch('/api/piezas/imagenes');
         if (res.ok) piezasImagenes = await res.json();
     } catch {}
-    if (typeof renderCatalogo === 'function') renderCatalogo(true);
+    if (typeof renderCatalogo === 'function') renderCatalogo();
     if (typeof renderTienda === 'function') renderTienda();
-    if (typeof renderGestorFotosPiezas === 'function') renderGestorFotosPiezas();
+    if (typeof renderGestorFotosPiezas === 'function' && pestanaActiva === 'admin') renderGestorFotosPiezas();
 }
 
 function actualizarBarraOnline(onlineList) {
@@ -331,8 +393,8 @@ function actualizarBarraOnline(onlineList) {
         const avatar = u.avatar || obtenerAvatarTrabajador(u.id);
         return `
             <div class="flex items-center gap-2 bg-black/90 px-3 py-1.5 rounded-xl border border-zinc-800">
-                <img src="${avatar}" onerror="this.src='/logo.png'" class="w-5 h-5 rounded-full object-cover" />
-                <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                <img src="${avatar}" loading="lazy" onerror="this.src='/logo.png'" class="w-5 h-5 rounded-full object-cover" />
+                <span class="w-2 h-2 bg-emerald-500 rounded-full"></span>
                 <span class="${colorClase}">${u.nombre}</span>
                 ${esAdmin ? '<span class="text-[9px] text-amber-400">👑</span>' : ''}
             </div>`;
@@ -342,7 +404,9 @@ function actualizarBarraOnline(onlineList) {
 async function actualizarBarraNivelHeader() {
     if (!usuarioActual) return;
     try {
-        const facturas = await (await fetch(`/api/mis-facturas/${usuarioActual.id}`)).json();
+        const res = await apiFetch(`/api/mis-facturas/${usuarioActual.id}`);
+        if (!res.ok) return;
+        const facturas = await res.json();
         if (!Array.isArray(facturas)) return;
         const totalVendido = facturas.reduce((acc, f) => acc + (f.total_cliente || 0), 0);
         const stats = calcularNivelYProgreso(totalVendido, usuarioActual.id);
@@ -363,7 +427,7 @@ function actualizarVistaUsuario() {
     const container = document.getElementById('userInfo');
     const esAdminOJefe = usuarioActual && (usuarioActual.rol === 'admin' || usuarioActual.rol === 'jefe');
 
-    ['tab-admin', 'tab-ascensos', 'tab-almacen', 'contenedorModoFabrica'].forEach(id => {
+    ['tab-admin', 'tab-ascensos', 'tab-almacen', 'tab-logs', 'contenedorModoFabrica'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('hidden', !esAdminOJefe);
     });
@@ -386,6 +450,7 @@ function actualizarVistaUsuario() {
         cambiarPestana(pestanaActiva || 'calculadora');
         cambiarZonaHorariaFacturas(zonaHorariaActiva);
         actualizarBarraNivelHeader();
+        cargarStockMotores();
         if (typeof cargarConvenios === 'function') cargarConvenios();
         const tp = document.getElementById('tiendaMisPuntos');
         if (tp) tp.innerText = `🪙 ${usuarioActual.puntos || 0}`;
@@ -397,7 +462,7 @@ function actualizarVistaUsuario() {
         document.getElementById('headerAvatarContainer').innerHTML = renderLolAvatar('/logo.png', 1, 48);
         container.innerHTML = `<span>No has iniciado sesión</span>`;
         document.getElementById('seccion-auth').classList.remove('hidden');
-        ['calculadora', 'almacen', 'combos', 'historial', 'top', 'ascensos', 'admin', 'tienda'].forEach(s => {
+        ['calculadora', 'almacen', 'combos', 'historial', 'top', 'ascensos', 'logs', 'admin', 'tienda'].forEach(s => {
             document.getElementById(`seccion-${s}`)?.classList.add('hidden');
         });
     }
@@ -405,7 +470,7 @@ function actualizarVistaUsuario() {
 
 async function cerrarSesion() {
     localStorage.removeItem('ae_auth_token');
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     socket.disconnect();
     socket.connect();
     usuarioActual = null;
@@ -416,51 +481,63 @@ async function cerrarSesion() {
 function cambiarPestana(pestana) {
     if (!usuarioActual) return mostrarAviso('Acceso Restringido', 'Debes iniciar sesión con Discord primero.');
     const esAdminOJefe = usuarioActual.rol === 'admin' || usuarioActual.rol === 'jefe';
-    if (['admin', 'almacen', 'ascensos'].includes(pestana) && !esAdminOJefe) {
+    if (['admin', 'almacen', 'ascensos', 'logs'].includes(pestana) && !esAdminOJefe) {
         return mostrarAviso('Acceso Denegado', 'Solo administradores y jefes pueden acceder aquí.', true);
     }
     pestanaActiva = pestana;
 
-    ['calc', 'almacen', 'combos', 'hist', 'top', 'ascensos', 'admin', 'tienda'].forEach(t => {
+    ['calc', 'almacen', 'combos', 'hist', 'top', 'ascensos', 'logs', 'admin', 'tienda'].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
-        if (btn) btn.className = 'tab-btn px-4 py-2 rounded-lg font-bold text-xs bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800 transition';
+        if (btn) btn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800';
     });
 
     const targetId = pestana === 'calculadora' ? 'calc' : pestana === 'historial' ? 'hist' : pestana;
     const targetBtn = document.getElementById(`tab-${targetId}`);
     if (targetBtn) {
-        if (pestana === 'tienda') targetBtn.className = 'tab-btn px-4 py-2 rounded-lg font-bold text-xs bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white';
-        else if (pestana === 'ascensos') targetBtn.className = 'tab-btn px-4 py-2 rounded-lg font-bold text-xs bg-gradient-to-r from-purple-700 to-indigo-600 text-white';
-        else targetBtn.className = 'tab-btn px-4 py-2 rounded-lg font-bold text-xs btn-ae-action';
+        if (pestana === 'tienda') targetBtn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white';
+        else if (pestana === 'logs') targetBtn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs btn-discord';
+        else targetBtn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs btn-ae-action';
     }
 
-    ['calculadora', 'almacen', 'combos', 'historial', 'top', 'ascensos', 'admin', 'tienda'].forEach(s => {
+    ['calculadora', 'almacen', 'combos', 'historial', 'top', 'ascensos', 'logs', 'admin', 'tienda'].forEach(s => {
         const el = document.getElementById(`seccion-${s}`);
         if (!el) return;
         el.classList.remove('tab-content-anim');
-        if (s === pestana) { el.classList.remove('hidden'); void el.offsetWidth; el.classList.add('tab-content-anim'); }
-        else el.classList.add('hidden');
+        if (s === pestana) {
+            el.classList.remove('hidden');
+            if (!modoRendimiento) { void el.offsetWidth; el.classList.add('tab-content-anim'); }
+        } else {
+            el.classList.add('hidden');
+        }
     });
 
+    if (pestana === 'calculadora') cargarStockMotores();
     if (pestana === 'almacen' && esAdminOJefe && typeof cargarAlmacen === 'function') cargarAlmacen();
     if (pestana === 'historial' && typeof cargarHistorial === 'function') cargarHistorial();
     if (pestana === 'top' && typeof cargarTop === 'function') cargarTop();
     if (pestana === 'tienda' && typeof renderTienda === 'function') renderTienda();
     if (pestana === 'ascensos' && esAdminOJefe && typeof cargarSeccionAscensos === 'function') cargarSeccionAscensos();
+    if (pestana === 'logs' && esAdminOJefe && typeof cargarSeccionLogsDiscord === 'function') cargarSeccionLogsDiscord();
     if (pestana === 'admin' && esAdminOJefe && typeof cargarGestionAdmin === 'function') {
         cargarGestionAdmin();
         if (typeof cargarConvenios === 'function') cargarConvenios();
     }
 }
 
+// Eventos en tiempo real optimizados (solo recarga la pestaña activa)
 let debounceTimer = null;
 socket.on('online_users_update', (onlineList) => {
     actualizarBarraOnline(onlineList);
-    if (usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && pestanaActiva === 'admin' && typeof cargarGestionAdmin === 'function') cargarGestionAdmin();
-    if (pestanaActiva === 'top' && typeof cargarTop === 'function') cargarTop();
 });
 
 socket.on('db_update', (data) => {
+    if (data.evento === 'stock_actualizado') {
+        stockMotores = { stock_v8: Number(data.stock_v8) || 0, stock_v12: Number(data.stock_v12) || 0 };
+        actualizarIndicadorStockCalculadora();
+        if (pestanaActiva === 'almacen' && typeof cargarAlmacen === 'function') cargarAlmacen();
+        return;
+    }
+
     if (data.evento === 'convenios_actualizados' && typeof cargarConvenios === 'function') cargarConvenios();
     if (data.evento === 'piezas_imagenes_actualizadas') cargarImagenesPiezas();
 
@@ -469,8 +546,9 @@ socket.on('db_update', (data) => {
         mostrarLiveFeedVenta(data.usuario_nombre || 'Un mecánico', data.cliente, data.total);
         if (data.total >= 500000 || tieneV12) {
             mostrarAviso('🔥 ¡VENTA ÉPICA REGISTRADA!', `👷 ${data.usuario_nombre} cerró una orden de $${data.total.toLocaleString()} para ${data.cliente}`);
-            if (typeof confetti === 'function') confetti({ particleCount: 120, spread: 80, origin: { y: 0.5 } });
+            lanzarConfeti({ particleCount: 90, spread: 75, origin: { y: 0.5 } });
         }
+        if (usuarioActual && Number(data.usuario_id) === Number(usuarioActual.id)) actualizarBarraNivelHeader();
     }
 
     if (data.evento === 'usuario_eliminado' && usuarioActual && Number(usuarioActual.id) === Number(data.usuario_id)) {
@@ -495,12 +573,13 @@ socket.on('db_update', (data) => {
         if (pestanaActiva === 'almacen' && usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && typeof cargarAlmacen === 'function') cargarAlmacen();
         if (pestanaActiva === 'admin' && usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && typeof cargarGestionAdmin === 'function') cargarGestionAdmin();
         if (pestanaActiva === 'ascensos' && usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && typeof cargarSeccionAscensos === 'function') cargarSeccionAscensos();
-        actualizarBarraNivelHeader();
-    }, 250);
+    }, 350);
 });
 
 async function iniciarAplicacion() {
-    // 1. Capturar token de respaldo del hash (#ae_token=...) al regresar de Discord
+    aplicarModoRendimiento(modoRendimiento);
+    actualizarRelojesMultiZona();
+
     if (window.location.hash && window.location.hash.includes('ae_token=')) {
         const hashParams = new URLSearchParams(window.location.hash.slice(1));
         const tokenHash = hashParams.get('ae_token');
@@ -511,7 +590,6 @@ async function iniciarAplicacion() {
     const authError = params.get('auth_error');
     const authDetail = params.get('auth_detail');
     const discordLinked = params.get('discord_linked');
-
     if (authError || discordLinked || window.location.hash) {
         window.history.replaceState({}, document.title, '/');
     }
@@ -520,17 +598,10 @@ async function iniciarAplicacion() {
 
     let errorMe = null;
     try {
-        const res = await fetch('/api/auth/me', {
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: getAuthHeaders()
-        });
+        const res = await apiFetch('/api/auth/me', { cache: 'no-store' });
         const data = await res.json();
-        if (res.ok && data.authenticated && data.user) {
-            usuarioActual = data.user;
-        } else if (!res.ok) {
-            errorMe = data.error || `HTTP ${res.status}`;
-        }
+        if (res.ok && data.authenticated && data.user) usuarioActual = data.user;
+        else if (!res.ok) errorMe = data.error || `HTTP ${res.status}`;
     } catch (e) {
         errorMe = e.message;
     }
@@ -542,21 +613,17 @@ async function iniciarAplicacion() {
     } else if (authError) {
         const msgs = {
             discord_no_configurado: 'Falta DISCORD_CLIENT_ID o DISCORD_CLIENT_SECRET en Render.',
-            discord_token: 'Discord rechazó el código/secreto. Revisa DISCORD_CLIENT_SECRET (el de OAuth2) y DISCORD_REDIRECT_URI.',
+            discord_token: 'Discord rechazó el código/secreto. Revisa DISCORD_CLIENT_SECRET y DISCORD_REDIRECT_URI.',
             discord_perfil: 'No se pudo leer tu perfil desde Discord.',
             discord_ya_vinculado: 'Ese Discord ya está vinculado a otra cuenta.',
             discord_cancelado: 'Se canceló la autorización en Discord.',
             discord_error: 'Error del servidor al guardar tu sesión.'
         };
-        const detalleTxt = authDetail ? `\n\nDetalle exacto: ${authDetail}` : '';
-        mostrarAviso('Error al iniciar con Discord', (msgs[authError] || `Error (${authError})`) + detalleTxt, true);
+        mostrarAviso('Error al iniciar con Discord', (msgs[authError] || `Error (${authError})`) + (authDetail ? `\n\nDetalle: ${authDetail}` : ''), true);
     } else if (errorMe) {
         mostrarAviso('Error de Sesión', `No se pudo comprobar tu sesión: ${errorMe}`, true);
     }
 }
 
-if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', iniciarAplicacion);
-} else {
-    iniciarAplicacion();
-}
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', iniciarAplicacion);
+else iniciarAplicacion();
