@@ -1,41 +1,30 @@
 // ==========================================
-// NÚCLEO GLOBAL OPTIMIZADO, MODO RENDIMIENTO & AUTH
+// NÚCLEO GLOBAL OPTIMIZADO — AUTOEXOTIC
 // ==========================================
 const socket = io({ transports: ['websocket', 'polling'] });
 
 const RANGOS_JERARQUIA = {
-    jefe:      { orden: 8, label: '『👑』 Jefe (0%)',             colorTexto: 'text-amber-300',   comision: 0 },
-    subjefe:   { orden: 7, label: '『🛡️』 Subjefe (0%)',          colorTexto: 'text-rose-400',    comision: 0 },
-    encargado: { orden: 6, label: '『👔』 Encargado (45%)',       colorTexto: 'text-yellow-300',  comision: 45 },
-    maestro:   { orden: 5, label: '『🛠️』 Mecánico Maestro (43%)', colorTexto: 'text-orange-300',  comision: 43 },
-    experto:   { orden: 4, label: '『⭐』 Mecánico Experto (40%)', colorTexto: 'text-purple-300',  comision: 40 },
-    senior:    { orden: 3, label: '『🔩』 Mecánico Senior (37%)',  colorTexto: 'text-sky-300',     comision: 37 },
-    mecanico:  { orden: 2, label: '『🔧』 Mecánico (35%)',        colorTexto: 'text-cyan-300',    comision: 35 },
-    pruebas:   { orden: 1, label: '『🔰』 Pruebas (30%)',         colorTexto: 'text-emerald-300', comision: 30 },
-    ciudadano: { orden: 0, label: '『👤』 Ciudadano (Baja)',      colorTexto: 'text-red-400',     comision: -99 }
-};
-
-const LOL_RANKS_CONFIG = {
-    iron:        { key: 'iron',        nombre: 'Hierro (Iron)',              crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 8L74 24L68 66L50 90L32 66L26 24L50 8Z" fill="#2d2e30" stroke="#71717a" stroke-width="3"/><circle cx="50" cy="48" r="6" fill="#71717a"/></svg>` },
-    bronze:      { key: 'bronze',      nombre: 'Bronce (Bronze)',            crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 6L78 22L70 68L50 92L30 68L22 22L50 6Z" fill="#451a03" stroke="#b45309" stroke-width="3.5"/><polygon points="50,22 62,38 78,40 65,54 68,70 50,60 32,70 35,54 22,40 38,38" fill="#d97706"/></svg>` },
-    silver:      { key: 'silver',      nombre: 'Plata (Silver)',             crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 5L80 20L72 70L50 94L28 70L20 20L50 5Z" fill="#334155" stroke="#94a3b8" stroke-width="3.5"/><polygon points="50,20 70,42 50,75 30,42" fill="#cbd5e1"/><circle cx="50" cy="46" r="7" fill="#ffffff"/></svg>` },
-    gold:        { key: 'gold',        nombre: 'Oro (Gold)',                 crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 4L84 18L75 72L50 95L25 72L16 18L50 4Z" fill="#713f12" stroke="#f59e0b" stroke-width="4"/><polygon points="50,18 64,36 82,38 68,52 72,70 50,60 28,70 32,52 18,38 36,36" fill="#fbbf24"/><circle cx="50" cy="46" r="8" fill="#fffbeb"/></svg>` },
-    emerald:     { key: 'emerald',     nombre: 'Esmeralda (Emerald)',        crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 4L86 18L78 74L50 96L22 74L14 18L50 4Z" fill="#064e3b" stroke="#34d399" stroke-width="4"/><polygon points="50,18 72,42 50,76 28,42" fill="#10b981"/><circle cx="50" cy="46" r="9" fill="#a7f3d0"/></svg>` },
-    diamond:     { key: 'diamond',     nombre: 'Diamante (Diamond)',         crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L88 16L80 76L50 98L20 76L12 16L50 2Z" fill="#0c4a6e" stroke="#38bdf8" stroke-width="4"/><polygon points="50,14 80,40 50,82 20,40" fill="#0284c7"/><circle cx="50" cy="45" r="9" fill="#ffffff"/></svg>` },
-    master:      { key: 'master',      nombre: 'Master (Maestro)',           crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L90 16L82 78L50 99L18 78L10 16L50 2Z" fill="#3b0764" stroke="#c084fc" stroke-width="4.5"/><polygon points="50,14 78,38 50,84 22,38" fill="#9333ea"/><circle cx="50" cy="45" r="10" fill="#f3e8ff"/></svg>` },
-    grandmaster: { key: 'grandmaster', nombre: 'Grandmaster (Gran Maestro)', crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 2L92 15L84 80L50 100L16 80L8 15L50 2Z" fill="#450a0a" stroke="#ef4444" stroke-width="5"/><polygon points="50,14 82,40 50,86 18,40" fill="#dc2626"/><circle cx="50" cy="45" r="11" fill="#ffffff"/></svg>` },
-    challenger:  { key: 'challenger',  nombre: 'Challenger 👑 (Retador)',    crestSvg: `<svg viewBox="0 0 100 100" fill="none"><path d="M50 0L94 14L86 82L50 100L14 82L6 14L50 0Z" fill="#422006" stroke="#facc15" stroke-width="5"/><polygon points="50,12 86,38 50,88 14,38" fill="#eab308"/><circle cx="50" cy="45" r="12" fill="#ffffff"/></svg>` }
+    jefe:        { orden: 8,  label: '👑 Jefe (0%)',                  colorTexto: 'text-amber-300',   comision: 0 },
+    subjefe:     { orden: 7,  label: '🛡️ Subjefe (0%)',               colorTexto: 'text-rose-400',    comision: 0 },
+    encargado:   { orden: 6,  label: '👔 Encargado (45%)',            colorTexto: 'text-yellow-300',  comision: 45 },
+    maestro:     { orden: 5,  label: '🛠️ Mecánico Maestro (43%)',     colorTexto: 'text-orange-300',  comision: 43 },
+    experto:     { orden: 4,  label: '⭐ Mecánico Experto (40%)',     colorTexto: 'text-purple-300',  comision: 40 },
+    senior:      { orden: 3,  label: '🔩 Mecánico Senior (37%)',      colorTexto: 'text-sky-300',     comision: 37 },
+    mecanico:    { orden: 2,  label: '🔧 Mecánico (35%)',             colorTexto: 'text-cyan-300',    comision: 35 },
+    pruebas:     { orden: 1,  label: '🔰 En Pruebas (30%)',           colorTexto: 'text-emerald-300', comision: 30 },
+    ciudadano:   { orden: 0,  label: '🚫 Expulsado (Ciudadano)',      colorTexto: 'text-rose-400',    comision: -99 },
+    inactividad: { orden: -1, label: '💤 Baja por Inactividad',       colorTexto: 'text-slate-400',   comision: -98 }
 };
 
 const categoriaConfig = {
-    'GENERAL':               { colorBadge: 'bg-purple-500/10 text-purple-400 border-purple-500/30', bordeCard: 'border-purple-500/30 hover:border-purple-400/70', bgCard: 'bg-gradient-to-br from-purple-950/25 via-zinc-950/85 to-zinc-950', icon: '🛠️', colorVenta: 'text-purple-300', colorBtn: 'bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-black' },
-    'TURBO':                 { colorBadge: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30', bordeCard: 'border-yellow-500/30 hover:border-yellow-400/70', bgCard: 'bg-gradient-to-br from-yellow-950/25 via-zinc-950/85 to-zinc-950', icon: '🚀', colorVenta: 'text-yellow-300', colorBtn: 'bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-black' },
-    'DRIFT Y NITRO':         { colorBadge: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',       bordeCard: 'border-cyan-500/30 hover:border-cyan-400/70',     bgCard: 'bg-gradient-to-br from-cyan-950/25 via-zinc-950/85 to-zinc-950',   icon: '💨', colorVenta: 'text-cyan-300',   colorBtn: 'bg-gradient-to-r from-cyan-500 to-blue-500 text-black font-black' },
-    'MOTOR':                 { colorBadge: 'bg-blue-500/10 text-blue-400 border-blue-500/30',       bordeCard: 'border-blue-500/30 hover:border-blue-400/70',     bgCard: 'bg-gradient-to-br from-blue-950/25 via-zinc-950/85 to-zinc-950',   icon: '⚙️', colorVenta: 'text-blue-300',   colorBtn: 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white font-black' },
-    'FRENOS':                { colorBadge: 'bg-rose-500/10 text-rose-400 border-rose-500/30',       bordeCard: 'border-rose-500/30 hover:border-rose-400/70',     bgCard: 'bg-gradient-to-br from-rose-950/25 via-zinc-950/85 to-zinc-950',   icon: '🛑', colorVenta: 'text-rose-300',   colorBtn: 'bg-gradient-to-r from-rose-500 to-red-500 text-white font-black' },
-    'TRACCIÓN':              { colorBadge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30', bordeCard: 'border-emerald-500/30 hover:border-emerald-400/70', bgCard: 'bg-gradient-to-br from-emerald-950/25 via-zinc-950/85 to-zinc-950', icon: '⚡', colorVenta: 'text-emerald-300', colorBtn: 'bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-black' },
-    'NEUMÁTICOS':            { colorBadge: 'bg-teal-500/10 text-teal-400 border-teal-500/30',       bordeCard: 'border-teal-500/30 hover:border-teal-400/70',     bgCard: 'bg-gradient-to-br from-teal-950/25 via-zinc-950/85 to-zinc-950',   icon: '🛞', colorVenta: 'text-teal-300',   colorBtn: 'bg-gradient-to-r from-teal-500 to-emerald-500 text-black font-black' },
-    'COMBOS (PRECIOS FIJOS)':{ colorBadge: 'bg-amber-500/10 text-amber-400 border-amber-500/30',    bordeCard: 'border-amber-500/30 hover:border-amber-400/70',   bgCard: 'bg-gradient-to-br from-amber-950/25 via-zinc-950/85 to-zinc-950',  icon: '👑', colorVenta: 'text-amber-300',  colorBtn: 'bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-black' }
+    'GENERAL':                { colorBadge: 'text-purple-300 border-purple-500/30 bg-purple-500/10',   colorVenta: 'text-purple-300', colorBtn: 'bg-purple-600 hover:bg-purple-500 text-white' },
+    'TURBO':                  { colorBadge: 'text-amber-300 border-amber-500/30 bg-amber-500/10',      colorVenta: 'text-amber-300',  colorBtn: 'bg-amber-500 hover:bg-amber-400 text-black' },
+    'DRIFT Y NITRO':          { colorBadge: 'text-cyan-300 border-cyan-500/30 bg-cyan-500/10',         colorVenta: 'text-cyan-300',   colorBtn: 'bg-cyan-500 hover:bg-cyan-400 text-black' },
+    'MOTOR':                  { colorBadge: 'text-blue-300 border-blue-500/30 bg-blue-500/10',         colorVenta: 'text-blue-300',   colorBtn: 'bg-blue-600 hover:bg-blue-500 text-white' },
+    'FRENOS':                 { colorBadge: 'text-rose-300 border-rose-500/30 bg-rose-500/10',         colorVenta: 'text-rose-300',   colorBtn: 'bg-rose-600 hover:bg-rose-500 text-white' },
+    'TRACCIÓN':               { colorBadge: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10',colorVenta: 'text-emerald-300',colorBtn: 'bg-emerald-500 hover:bg-emerald-400 text-black' },
+    'NEUMÁTICOS':             { colorBadge: 'text-teal-300 border-teal-500/30 bg-teal-500/10',         colorVenta: 'text-teal-300',   colorBtn: 'bg-teal-500 hover:bg-teal-400 text-black' },
+    'COMBOS (PRECIOS FIJOS)': { colorBadge: 'text-amber-300 border-amber-500/35 bg-amber-500/10',      colorVenta: 'text-amber-300',  colorBtn: 'bg-amber-500 hover:bg-amber-400 text-black' }
 };
 
 const catalogo = [
@@ -52,8 +41,8 @@ const catalogo = [
     { id: 24, categoria: 'DRIFT Y NITRO', emoji: '🏎️', nombre: 'Kit de Tuning para Drift', venta: 1500000, costo: 1200000 },
     { id: 25, categoria: 'DRIFT Y NITRO', emoji: '🧪', nombre: 'Kit de Instalación de Nitro', venta: 500000, costo: 300000 },
     { id: 26, categoria: 'DRIFT Y NITRO', emoji: '🍾', nombre: 'Botella de Nitro', venta: 200000, costo: 100000 },
-    { id: 7,  categoria: 'MOTOR', emoji: '🟣', nombre: 'Motor V12', venta: 500000, costo: 300000, noDescuento: true },
-    { id: 8,  categoria: 'MOTOR', emoji: '🔵', nombre: 'Motor V8', venta: 50000, costo: 40000 },
+    { id: 7,  categoria: 'MOTOR', emoji: '🟣', nombre: 'Motor V12', venta: 500000, costo: 300000, noDescuento: true, requiereMotor: 'v12' },
+    { id: 8,  categoria: 'MOTOR', emoji: '🔵', nombre: 'Motor V8', venta: 50000, costo: 40000, requiereMotor: 'v8' },
     { id: 15, categoria: 'FRENOS', emoji: '🛑', nombre: 'Frenos Cerámicos', venta: 20000, costo: 8000 },
     { id: 9,  categoria: 'TRACCIÓN', emoji: '⚡', nombre: 'Tracción AWD', venta: 12500, costo: 8000 },
     { id: 10, categoria: 'TRACCIÓN', emoji: '⚡', nombre: 'Tracción RWD', venta: 11500, costo: 7000 },
@@ -79,6 +68,7 @@ const catalogo = [
     }
 ];
 
+// Estado global
 let usuarioActual = null;
 let pestanaActiva = 'calculadora';
 let carrito = {};
@@ -95,7 +85,17 @@ let stockMotores = { stock_v8: 0, stock_v12: 0 };
 let zonaHorariaActiva = localStorage.getItem('ae_timezone') || 'America/Mexico_City';
 let modoRendimiento = localStorage.getItem('ae_perf_mode') === '1';
 
-// Helper centralizado de peticiones autenticadas (evita fugas y fallos de sesión)
+// Caché ligero por pestaña para apertura instantánea (TTL 15s)
+const tabLastLoaded = {};
+function necesitaRecarga(tab, ttlMs = 15000) {
+    return !tabLastLoaded[tab] || (Date.now() - tabLastLoaded[tab] > ttlMs);
+}
+function marcarCargada(tab) { tabLastLoaded[tab] = Date.now(); }
+function invalidarCacheTabs(...tabs) {
+    if (!tabs.length) { Object.keys(tabLastLoaded).forEach(k => delete tabLastLoaded[k]); return; }
+    tabs.forEach(t => delete tabLastLoaded[t]);
+}
+
 function getAuthHeaders() {
     const token = localStorage.getItem('ae_auth_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
@@ -106,15 +106,11 @@ function apiFetch(url, options = {}) {
     if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
         headers['Content-Type'] = 'application/json';
     }
-    return fetch(url, {
-        credentials: 'same-origin',
-        ...options,
-        headers
-    });
+    return fetch(url, { credentials: 'same-origin', ...options, headers });
 }
 
 // ==========================================
-// ⚡ MODO RENDIMIENTO PARA PCs BÁSICAS
+// MODO RENDIMIENTO
 // ==========================================
 function aplicarModoRendimiento(activo) {
     modoRendimiento = Boolean(activo);
@@ -124,38 +120,39 @@ function aplicarModoRendimiento(activo) {
     const btn = document.getElementById('btnModoRendimiento');
     const txt = document.getElementById('txtModoRendimiento');
     if (btn && txt) {
-        txt.innerText = modoRendimiento ? 'Modo Rendimiento: ON' : 'Modo Rendimiento: OFF';
+        txt.innerText = modoRendimiento ? 'Rendimiento: ON' : 'Rendimiento: OFF';
         btn.className = modoRendimiento
-            ? 'px-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider border border-emerald-400 bg-emerald-500/20 text-emerald-300 flex items-center gap-1.5'
-            : 'px-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-cyan-400 hover:text-cyan-300 flex items-center gap-1.5';
+            ? 'px-2.5 py-1 rounded-md font-bold border border-emerald-400 bg-emerald-500/15 text-emerald-300'
+            : 'px-2.5 py-1 rounded-md font-bold border border-[#22304a] bg-[#0d121d] text-slate-300 hover:border-sky-400 hover:text-sky-300';
     }
 }
 
-function toggleModoRendimiento() {
-    aplicarModoRendimiento(!modoRendimiento);
-}
+function toggleModoRendimiento() { aplicarModoRendimiento(!modoRendimiento); }
 
 function lanzarConfeti(opts) {
     if (modoRendimiento || typeof confetti !== 'function') return;
     confetti(opts);
 }
 
-// Reloj optimizado (se detiene si el usuario cambia de pestaña para ahorrar CPU)
+// Reloj eficiente (pausa cuando la pestaña no está visible)
+const fmtMx = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+const fmtEs = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+const fmtAr = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+
 function actualizarRelojesMultiZona() {
     if (document.hidden) return;
     const ahora = new Date();
-    const op = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
     const mx = document.getElementById('relojMexico');
     const es = document.getElementById('relojEspana');
     const ar = document.getElementById('relojArgentina');
-    if (mx) mx.innerText = ahora.toLocaleTimeString('es-MX', { ...op, timeZone: 'America/Mexico_City' });
-    if (es) es.innerText = ahora.toLocaleTimeString('es-ES', { ...op, timeZone: 'Europe/Madrid' });
-    if (ar) ar.innerText = ahora.toLocaleTimeString('es-AR', { ...op, timeZone: 'America/Argentina/Buenos_Aires' });
+    if (mx) mx.textContent = fmtMx.format(ahora);
+    if (es) es.textContent = fmtEs.format(ahora);
+    if (ar) ar.textContent = fmtAr.format(ahora);
 }
 setInterval(actualizarRelojesMultiZona, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizarRelojesMultiZona(); });
 
-// Stock en vivo para la calculadora
+// Stock V8 / V12
 async function cargarStockMotores() {
     if (!usuarioActual) return;
     try {
@@ -174,33 +171,22 @@ function actualizarIndicadorStockCalculadora() {
     const v12 = Number(stockMotores.stock_v12) || 0;
 
     if (elV8) {
-        elV8.innerText = v8 > 0 ? `🔵 V8: ${v8} disp.` : '🚫 V8: AGOTADO (0)';
+        elV8.textContent = v8 > 0 ? `V8: ${v8} disp.` : 'V8: AGOTADO (0)';
         elV8.className = v8 > 0
-            ? 'px-3 py-1 rounded-lg bg-blue-500/15 border border-blue-500/35 text-blue-300'
-            : 'px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300';
+            ? 'px-3 py-1 rounded-lg bg-blue-500/10 border border-blue-500/35 text-blue-300'
+            : 'px-3 py-1 rounded-lg bg-rose-500/15 border border-rose-500/45 text-rose-300';
     }
     if (elV12) {
-        elV12.innerText = v12 > 0 ? `🟣 V12: ${v12} disp.` : '🚫 V12: AGOTADO (0)';
+        elV12.textContent = v12 > 0 ? `V12: ${v12} disp.` : 'V12: AGOTADO (0)';
         elV12.className = v12 > 0
-            ? 'px-3 py-1 rounded-lg bg-purple-500/15 border border-purple-500/35 text-purple-300'
-            : 'px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300';
+            ? 'px-3 py-1 rounded-lg bg-purple-500/10 border border-purple-500/35 text-purple-300'
+            : 'px-3 py-1 rounded-lg bg-rose-500/15 border border-rose-500/45 text-rose-300';
     }
     if (typeof renderCatalogo === 'function') renderCatalogo();
 }
 
-function obtenerRankInfoPorNivel(nivel) {
-    if (nivel >= 90) return LOL_RANKS_CONFIG.challenger;
-    if (nivel >= 75) return LOL_RANKS_CONFIG.grandmaster;
-    if (nivel >= 60) return LOL_RANKS_CONFIG.master;
-    if (nivel >= 45) return LOL_RANKS_CONFIG.diamond;
-    if (nivel >= 30) return LOL_RANKS_CONFIG.emerald;
-    if (nivel >= 20) return LOL_RANKS_CONFIG.gold;
-    if (nivel >= 10) return LOL_RANKS_CONFIG.silver;
-    if (nivel >= 5)  return LOL_RANKS_CONFIG.bronze;
-    return LOL_RANKS_CONFIG.iron;
-}
-
-function renderLolAvatar(avatarUrl, nivel, sizePx = 64) {
+// Helpers de Avatar, Fechas, Rangos y Medallas
+function renderAvatar(avatarUrl, sizePx = 44) {
     return `<img src="${avatarUrl || '/logo.png'}" loading="lazy" decoding="async" class="avatar-clean" style="width:${sizePx}px;height:${sizePx}px;" onerror="this.src='/logo.png'" />`;
 }
 
@@ -222,22 +208,20 @@ function formatearFechaConZona(fechaStr) {
     if (typeof fechaStr === 'string' && !fechaStr.endsWith('Z') && !fechaStr.includes('+') && !fechaStr.includes('T')) {
         d = new Date(fechaStr.replace(' ', 'T'));
     }
-    const flag = zonaHorariaActiva === 'Europe/Madrid' ? '🇪🇸' : zonaHorariaActiva === 'America/Argentina/Buenos_Aires' ? '🇦🇷' : '🇲🇽';
+    const tag = zonaHorariaActiva === 'Europe/Madrid' ? 'ES' : zonaHorariaActiva === 'America/Argentina/Buenos_Aires' ? 'AR' : 'MX';
     const f = d.toLocaleDateString('es-MX', { timeZone: zonaHorariaActiva, year: 'numeric', month: 'short', day: 'numeric' });
-    const h = d.toLocaleTimeString('es-MX', { timeZone: zonaHorariaActiva, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-    return `${flag} ${f}, ${h}`;
+    const h = d.toLocaleTimeString('es-MX', { timeZone: zonaHorariaActiva, hour: '2-digit', minute: '2-digit', hour12: true });
+    return `${tag} · ${f}, ${h}`;
 }
 
 function cambiarZonaHorariaFacturas(tz) {
     zonaHorariaActiva = tz;
     localStorage.setItem('ae_timezone', tz);
     [['btnTzMx', 'America/Mexico_City'], ['btnTzEs', 'Europe/Madrid'], ['btnTzAr', 'America/Argentina/Buenos_Aires']].forEach(([id, val]) => {
-        const b = document.getElementById(id);
-        if (b) b.className = tz === val ? 'px-3 py-1 rounded-lg text-xs font-black bg-cyan-600 text-white border border-cyan-400' : 'px-3 py-1 rounded-lg text-xs font-black bg-zinc-800 text-zinc-300 border border-zinc-700';
+        document.getElementById(id)?.classList.toggle('active', tz === val);
     });
     [['btnAdminTzMx', 'America/Mexico_City'], ['btnAdminTzEs', 'Europe/Madrid'], ['btnAdminTzAr', 'America/Argentina/Buenos_Aires']].forEach(([id, val]) => {
-        const b = document.getElementById(id);
-        if (b) b.className = tz === val ? 'px-2 py-0.5 rounded text-[11px] font-black bg-cyan-600 text-white' : 'px-2 py-0.5 rounded text-[11px] font-bold text-zinc-400';
+        document.getElementById(id)?.classList.toggle('active', tz === val);
     });
     if (pestanaActiva === 'historial' && typeof cargarHistorial === 'function') cargarHistorial();
     if (pestanaActiva === 'admin' && typeof filtrarHistorialAdmin === 'function') filtrarHistorialAdmin();
@@ -256,56 +240,28 @@ function obtenerClaveRango(rol, comision) {
 }
 
 function obtenerBadgeRango(rol, comision) {
-    const badgeAdmin = rol === 'admin' ? '<span class="bg-rose-500/20 text-rose-400 border border-rose-500/40 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ml-1">👑 Admin</span>' : '';
+    const badgeAdmin = rol === 'admin' ? '<span class="bg-rose-500/20 text-rose-300 border border-rose-500/35 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ml-1">Admin</span>' : '';
     const com = Number(comision);
-    if (rol === 'jefe' || com === -1) return `<span class="inline-flex items-center gap-1 bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">👑 Jefe (0%)</span>`;
-    if (com === 0) return `<span class="inline-flex items-center gap-1 bg-rose-500/15 text-rose-400 border border-rose-500/40 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">🛡️ Subjefe (0%)${badgeAdmin}</span>`;
-    if (com >= 45) return `<span class="inline-flex items-center gap-1 bg-yellow-500/15 text-yellow-300 border border-yellow-500/40 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">👔 Encargado (${com}%)${badgeAdmin}</span>`;
-    if (com === 43) return `<span class="inline-flex items-center gap-1 bg-orange-500/15 text-orange-300 border border-orange-500/40 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">🛠️ M. Maestro (${com}%)${badgeAdmin}</span>`;
-    if (com === 40) return `<span class="inline-flex items-center gap-1 bg-purple-500/15 text-purple-300 border border-purple-500/40 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">⭐ M. Experto (${com}%)${badgeAdmin}</span>`;
-    if (com === 37) return `<span class="inline-flex items-center gap-1 bg-sky-500/15 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">🔩 M. Senior (${com}%)${badgeAdmin}</span>`;
-    if (com === 35) return `<span class="inline-flex items-center gap-1 bg-zinc-800 text-zinc-300 border border-zinc-700 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">🔧 Mecánico (${com}%)${badgeAdmin}</span>`;
-    return `<span class="inline-flex items-center gap-1 bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">🔰 En Pruebas (${com || 30}%)${badgeAdmin}</span>`;
+    if (rol === 'jefe' || com === -1) return `<span class="inline-flex items-center gap-1 bg-amber-500/15 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">👑 Jefe (0%)</span>`;
+    if (com === 0)   return `<span class="inline-flex items-center gap-1 bg-rose-500/15 text-rose-300 border border-rose-500/35 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">🛡️ Subjefe (0%)${badgeAdmin}</span>`;
+    if (com >= 45)   return `<span class="inline-flex items-center gap-1 bg-yellow-500/15 text-yellow-300 border border-yellow-500/35 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">👔 Encargado (${com}%)${badgeAdmin}</span>`;
+    if (com === 43)  return `<span class="inline-flex items-center gap-1 bg-orange-500/15 text-orange-300 border border-orange-500/35 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">🛠️ Maestro (${com}%)${badgeAdmin}</span>`;
+    if (com === 40)  return `<span class="inline-flex items-center gap-1 bg-purple-500/15 text-purple-300 border border-purple-500/35 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">⭐ Experto (${com}%)${badgeAdmin}</span>`;
+    if (com === 37)  return `<span class="inline-flex items-center gap-1 bg-sky-500/15 text-sky-300 border border-sky-500/35 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">🔩 Senior (${com}%)${badgeAdmin}</span>`;
+    if (com === 35)  return `<span class="inline-flex items-center gap-1 bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">🔧 Mecánico (${com}%)${badgeAdmin}</span>`;
+    return `<span class="inline-flex items-center gap-1 bg-emerald-500/12 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">🔰 En Pruebas (${com || 30}%)${badgeAdmin}</span>`;
 }
 
 function obtenerClaseColorNombre(rol, comision) {
     const com = Number(comision);
-    if (rol === 'jefe' || com === -1) return 'text-amber-300 font-black';
-    if (com === 0) return 'text-rose-400 font-black';
-    if (com >= 45) return 'text-yellow-300 font-black';
-    if (com === 43) return 'text-orange-300 font-black';
-    if (com >= 40) return 'text-purple-300 font-bold';
-    if (com === 37) return 'text-sky-300 font-bold';
-    if (com >= 35) return 'text-cyan-300 font-bold';
-    return 'text-emerald-300 font-bold';
-}
-
-function calcularRachaDiaria(usuarioId) {
-    const hoyStr = new Date().toISOString().split('T')[0];
-    const clave = `ae_streak_${usuarioId}`;
-    const data = JSON.parse(localStorage.getItem(clave)) || { racha: 1, ultimaFecha: hoyStr };
-    if (data.ultimaFecha !== hoyStr) {
-        const ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
-        data.racha = data.ultimaFecha === ayer.toISOString().split('T')[0] ? data.racha + 1 : 1;
-        data.ultimaFecha = hoyStr;
-        localStorage.setItem(clave, JSON.stringify(data));
-    }
-    return data.racha;
-}
-
-function calcularNivelYProgreso(totalVendido, usuarioId) {
-    const override = localStorage.getItem(`ae_custom_lvl_${usuarioId}`);
-    let xpTotal = Math.floor((totalVendido || 0) / 100);
-    if (override) {
-        const n = parseInt(override);
-        if (!isNaN(n) && n > 0) xpTotal = (n - 1) * 1000 + (xpTotal % 1000);
-    }
-    const xpPorNivel = 1000;
-    const nivel = Math.floor(xpTotal / xpPorNivel) + 1;
-    const xpActualNivel = xpTotal % xpPorNivel;
-    const porcentaje = Math.min(100, Math.floor((xpActualNivel / xpPorNivel) * 100));
-    const rank = obtenerRankInfoPorNivel(nivel);
-    return { nivel, xpActualNivel, xpPorNivel, porcentaje, titulo: rank.nombre, xpTotal, rank };
+    if (rol === 'jefe' || com === -1) return 'text-amber-300 font-bold';
+    if (com === 0)  return 'text-rose-400 font-bold';
+    if (com >= 45)  return 'text-yellow-300 font-bold';
+    if (com === 43) return 'text-orange-300 font-bold';
+    if (com >= 40)  return 'text-purple-300 font-semibold';
+    if (com === 37) return 'text-sky-300 font-semibold';
+    if (com >= 35)  return 'text-cyan-300 font-semibold';
+    return 'text-emerald-300 font-semibold';
 }
 
 function generarMedallas(facturas, totalVendido, usuarioId) {
@@ -326,47 +282,49 @@ function generarMedallas(facturas, totalVendido, usuarioId) {
     });
     const ov = JSON.parse(localStorage.getItem(`ae_custom_badges_${usuarioId}`)) || {};
     return [
-        { id: 'm1', titulo: 'Rey del V12',     icon: '👑', colorRibbon: 'bg-amber-500',   colorBorde: 'border-amber-500 text-amber-300',     desc: 'Instala 3+ Motores V12', activa: ov.m1 !== undefined ? ov.m1 : totalV12 >= 3 },
-        { id: 'm2', titulo: 'Adicto al Nitro', icon: '💨', colorRibbon: 'bg-cyan-500',    colorBorde: 'border-cyan-500 text-cyan-300',       desc: 'Vende 5+ Piezas Nitro',  activa: ov.m2 !== undefined ? ov.m2 : totalNitro >= 5 },
-        { id: 'm3', titulo: 'Rey del Drift',   icon: '🏎️', colorRibbon: 'bg-fuchsia-500', colorBorde: 'border-fuchsia-500 text-fuchsia-300', desc: 'Instala Kits de Drift',  activa: ov.m3 !== undefined ? ov.m3 : totalDrift >= 2 },
-        { id: 'm4', titulo: 'Mente V8',        icon: '⚙️', colorRibbon: 'bg-blue-500',    colorBorde: 'border-blue-500 text-blue-300',       desc: 'Instala 5+ Motores V8',  activa: ov.m4 !== undefined ? ov.m4 : totalV8 >= 5 },
-        { id: 'm5', titulo: 'Detallador Pro',  icon: '🧼', colorRibbon: 'bg-emerald-500', colorBorde: 'border-emerald-500 text-emerald-300', desc: '10+ Kits de Limpieza',   activa: ov.m5 !== undefined ? ov.m5 : totalLimpieza >= 10 },
-        { id: 'm6', titulo: 'Gran Negocio',    icon: '⚡', colorRibbon: 'bg-yellow-400',  colorBorde: 'border-yellow-400 text-yellow-300',   desc: 'Factura de $1,000,000+', activa: ov.m6 !== undefined ? ov.m6 : facturasGrandes >= 1 },
-        { id: 'm7', titulo: 'Medio Millón',    icon: '💎', colorRibbon: 'bg-teal-400',    colorBorde: 'border-teal-400 text-teal-300',       desc: 'Vende $500,000+',        activa: ov.m7 !== undefined ? ov.m7 : totalVendido >= 500000 },
-        { id: 'm8', titulo: 'Millonario',      icon: '💰', colorRibbon: 'bg-rose-500',    colorBorde: 'border-rose-500 text-rose-400',       desc: 'Factura $5,000,000+',    activa: ov.m8 !== undefined ? ov.m8 : totalVendido >= 5000000 }
+        { id: 'm1', titulo: 'Rey del V12',     icon: '👑', colorRibbon: 'bg-amber-500',   colorBorde: 'border-amber-500/50 text-amber-300',     desc: '3+ Motores V12',    activa: ov.m1 !== undefined ? ov.m1 : totalV12 >= 3 },
+        { id: 'm2', titulo: 'Adicto al Nitro', icon: '💨', colorRibbon: 'bg-cyan-500',    colorBorde: 'border-cyan-500/50 text-cyan-300',       desc: '5+ Piezas Nitro',   activa: ov.m2 !== undefined ? ov.m2 : totalNitro >= 5 },
+        { id: 'm3', titulo: 'Rey del Drift',   icon: '🏎️', colorRibbon: 'bg-fuchsia-500', colorBorde: 'border-fuchsia-500/50 text-fuchsia-300', desc: '2+ Kits de Drift',  activa: ov.m3 !== undefined ? ov.m3 : totalDrift >= 2 },
+        { id: 'm4', titulo: 'Mente V8',        icon: '⚙️', colorRibbon: 'bg-blue-500',    colorBorde: 'border-blue-500/50 text-blue-300',       desc: '5+ Motores V8',     activa: ov.m4 !== undefined ? ov.m4 : totalV8 >= 5 },
+        { id: 'm5', titulo: 'Detallador Pro',  icon: '🧼', colorRibbon: 'bg-emerald-500', colorBorde: 'border-emerald-500/50 text-emerald-300', desc: '10+ Kits Limpieza', activa: ov.m5 !== undefined ? ov.m5 : totalLimpieza >= 10 },
+        { id: 'm6', titulo: 'Gran Negocio',    icon: '⚡', colorRibbon: 'bg-yellow-400',  colorBorde: 'border-yellow-400/50 text-yellow-300',   desc: 'Orden de $1M+',     activa: ov.m6 !== undefined ? ov.m6 : facturasGrandes >= 1 },
+        { id: 'm7', titulo: 'Medio Millón',    icon: '💎', colorRibbon: 'bg-teal-400',    colorBorde: 'border-teal-400/50 text-teal-300',       desc: 'Vende $500,000+',   activa: ov.m7 !== undefined ? ov.m7 : totalVendido >= 500000 },
+        { id: 'm8', titulo: 'Millonario',      icon: '💰', colorRibbon: 'bg-rose-500',    colorBorde: 'border-rose-500/50 text-rose-300',       desc: 'Vende $5,000,000+', activa: ov.m8 !== undefined ? ov.m8 : totalVendido >= 5000000 }
     ];
 }
 
 function generarRibbonBarHTML(medallas) {
     const chips = medallas.filter(m => m.activa).map(m => `<span class="ribbon-chip ${m.colorRibbon}" title="${m.titulo}: ${m.desc}"></span>`).join('');
-    return `<div class="ribbon-bar">${chips || '<span class="text-[9px] text-zinc-600 px-1 italic">Sin medallas</span>'}</div>`;
+    return `<div class="ribbon-bar">${chips || '<span class="text-[10px] text-slate-500 px-1">Sin medallas</span>'}</div>`;
 }
 
 function generarMedallasTopHTML(medallas) {
     const badges = medallas.filter(m => m.activa).map(m => `
         <div class="top-medal-badge border ${m.colorBorde}" title="${m.titulo}: ${m.desc}">
-            <span class="text-xs leading-none">${m.icon}</span>
-            <span class="text-[10px] font-black uppercase">${m.titulo}</span>
+            <span class="text-[11px] leading-none">${m.icon}</span>
+            <span class="text-[10px] font-bold uppercase">${m.titulo}</span>
         </div>`).join('');
-    return `<div class="flex flex-wrap items-center gap-1.5 mt-2">${badges || '<span class="text-[10px] text-zinc-500 italic">Sin condecoraciones</span>'}</div>`;
+    return badges ? `<div class="flex flex-wrap items-center gap-1.5 mt-1.5">${badges}</div>` : '';
 }
 
 function mostrarAviso(titulo, mensaje, esError = false) {
-    document.getElementById('modalAvisoTitulo').innerText = titulo;
-    document.getElementById('modalAvisoMensaje').innerText = mensaje;
+    document.getElementById('modalAvisoTitulo').textContent = titulo;
+    document.getElementById('modalAvisoMensaje').textContent = mensaje;
     const icono = document.getElementById('modalAvisoIcono');
-    icono.innerText = esError ? '❌' : '⚠️';
-    icono.className = `w-12 h-12 ${esError ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'} rounded-full flex items-center justify-center mx-auto text-2xl font-bold border`;
+    icono.textContent = esError ? '✕' : '!';
+    icono.className = `w-11 h-11 ${esError ? 'bg-rose-500/15 text-rose-400 border-rose-500/30' : 'bg-sky-500/15 text-sky-400 border-sky-500/30'} rounded-full flex items-center justify-center mx-auto text-lg font-black border`;
     document.getElementById('modalAviso').classList.remove('hidden');
 }
 function cerrarModalAviso() { document.getElementById('modalAviso').classList.add('hidden'); }
 function cerrarModal() { document.getElementById('modalExito').classList.add('hidden'); }
 
+let liveFeedTimeout = null;
 function mostrarLiveFeedVenta(trabajador, cliente, total) {
     const feed = document.getElementById('liveFeedVentas');
-    document.getElementById('liveFeedTexto').innerText = `¡${trabajador} acaba de cerrar una orden de $${total.toLocaleString()} para ${cliente}!`;
+    document.getElementById('liveFeedTexto').textContent = `${trabajador} registró una orden de $${total.toLocaleString()} para ${cliente}`;
     feed.classList.remove('hidden');
-    setTimeout(() => feed.classList.add('hidden'), 6000);
+    clearTimeout(liveFeedTimeout);
+    liveFeedTimeout = setTimeout(() => feed.classList.add('hidden'), 5500);
 }
 
 async function cargarImagenesPiezas() {
@@ -381,86 +339,59 @@ async function cargarImagenesPiezas() {
 
 function actualizarBarraOnline(onlineList) {
     usuariosOnlineSet = new Set(onlineList.map(u => Number(u.id)));
-    document.getElementById('txtOnlineCount').innerText = `${onlineList.length} en línea`;
+    document.getElementById('txtOnlineCount').textContent = `${onlineList.length} en línea`;
     const contenedor = document.getElementById('listaUsuariosOnlineChips');
     const barra = document.getElementById('barraUsuariosOnline');
     if (!usuarioActual || onlineList.length === 0) { barra.classList.add('hidden'); return; }
     barra.classList.remove('hidden');
+    barra.classList.add('flex');
 
-    contenedor.innerHTML = onlineList.map(u => {
-        const colorClase = obtenerClaseColorNombre(u.rol, u.comision_porcentaje ?? 30);
-        const esAdmin = u.rol === 'admin' || u.rol === 'jefe';
-        const avatar = u.avatar || obtenerAvatarTrabajador(u.id);
-        return `
-            <div class="flex items-center gap-2 bg-black/90 px-3 py-1.5 rounded-xl border border-zinc-800">
-                <img src="${avatar}" loading="lazy" onerror="this.src='/logo.png'" class="w-5 h-5 rounded-full object-cover" />
-                <span class="w-2 h-2 bg-emerald-500 rounded-full"></span>
-                <span class="${colorClase}">${u.nombre}</span>
-                ${esAdmin ? '<span class="text-[9px] text-amber-400">👑</span>' : ''}
-            </div>`;
-    }).join('');
-}
-
-async function actualizarBarraNivelHeader() {
-    if (!usuarioActual) return;
-    try {
-        const res = await apiFetch(`/api/mis-facturas/${usuarioActual.id}`);
-        if (!res.ok) return;
-        const facturas = await res.json();
-        if (!Array.isArray(facturas)) return;
-        const totalVendido = facturas.reduce((acc, f) => acc + (f.total_cliente || 0), 0);
-        const stats = calcularNivelYProgreso(totalVendido, usuarioActual.id);
-        document.getElementById('headerAvatarContainer').innerHTML = renderLolAvatar(obtenerAvatarTrabajador(usuarioActual.id), stats.nivel, 52);
-        document.getElementById('headerRankCrestContainer').innerHTML = stats.rank.crestSvg;
-        document.getElementById('badgeNivelHeader').classList.replace('hidden', 'flex');
-        document.getElementById('txtNivelHeader').innerText = `Nivel ${stats.nivel}`;
-        document.getElementById('txtTituloNivelHeader').innerText = stats.titulo;
-        document.getElementById('barraProgresoXPHeader').style.width = `${stats.porcentaje}%`;
-
-        const racha = calcularRachaDiaria(usuarioActual.id);
-        document.getElementById('badgeRachaHeader').classList.replace('hidden', 'flex');
-        document.getElementById('txtRachaHeader').innerText = `${racha} ${racha === 1 ? 'día' : 'días'}`;
-    } catch {}
+    contenedor.innerHTML = onlineList.map(u => `
+        <div class="flex items-center gap-1.5 bg-[#080b11] px-2.5 py-1 rounded-lg border border-[#192336]">
+            <img src="${u.avatar || obtenerAvatarTrabajador(u.id)}" loading="lazy" onerror="this.src='/logo.png'" class="w-4 h-4 rounded-full object-cover" />
+            <span class="${obtenerClaseColorNombre(u.rol, u.comision_porcentaje ?? 30)} text-[11px]">${u.nombre}</span>
+        </div>`).join('');
 }
 
 function actualizarVistaUsuario() {
     const container = document.getElementById('userInfo');
+    const nav = document.getElementById('navPrincipal');
     const esAdminOJefe = usuarioActual && (usuarioActual.rol === 'admin' || usuarioActual.rol === 'jefe');
 
-    ['tab-admin', 'tab-ascensos', 'tab-almacen', 'tab-logs', 'contenedorModoFabrica'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.classList.toggle('hidden', !esAdminOJefe);
+    ['tab-admin', 'tab-ascensos', 'tab-almacen', 'tab-logs', 'navSeparadorAdmin', 'contenedorModoFabrica'].forEach(id => {
+        document.getElementById(id)?.classList.toggle('hidden', !esAdminOJefe);
     });
 
     if (usuarioActual) {
+        nav.classList.remove('hidden');
+        document.getElementById('headerAvatarContainer').innerHTML = renderAvatar(usuarioActual.avatar || obtenerAvatarTrabajador(usuarioActual.id), 44);
+
         if (!esAdminOJefe) {
             modoPrecioFabrica = false;
             const chk = document.getElementById('checkPrecioFabrica');
             if (chk) chk.checked = false;
         }
+
         container.innerHTML = `
-            <div class="flex items-center gap-2 flex-wrap">
-                <span>👷 <strong class="${obtenerClaseColorNombre(usuarioActual.rol, usuarioActual.comision_porcentaje)}">${usuarioActual.nombre}</strong></span>
-                ${obtenerBadgeRango(usuarioActual.rol, usuarioActual.comision_porcentaje)}
-                <span class="font-black text-fuchsia-400 text-xs bg-fuchsia-500/15 border border-fuchsia-500/40 px-2.5 py-0.5 rounded-lg">🪙 ${usuarioActual.puntos || 0} Pts</span>
-            </div>
-            <button onclick="cerrarSesion()" class="text-rose-400 hover:text-rose-300 underline font-bold ml-1">Salir</button>
+            <span class="${obtenerClaseColorNombre(usuarioActual.rol, usuarioActual.comision_porcentaje)} text-xs">${usuarioActual.nombre}</span>
+            ${obtenerBadgeRango(usuarioActual.rol, usuarioActual.comision_porcentaje)}
+            <span class="font-bold text-fuchsia-300 text-[11px] bg-fuchsia-500/12 border border-fuchsia-500/30 px-2 py-0.5 rounded-md">🪙 ${usuarioActual.puntos || 0} Pts</span>
+            <button onclick="cerrarSesion()" class="text-slate-400 hover:text-rose-400 text-[11px] font-semibold ml-1 transition">Salir</button>
         `;
+
         document.getElementById('seccion-auth').classList.add('hidden');
         cambiarPestana(pestanaActiva || 'calculadora');
         cambiarZonaHorariaFacturas(zonaHorariaActiva);
-        actualizarBarraNivelHeader();
         cargarStockMotores();
         if (typeof cargarConvenios === 'function') cargarConvenios();
         const tp = document.getElementById('tiendaMisPuntos');
-        if (tp) tp.innerText = `🪙 ${usuarioActual.puntos || 0}`;
+        if (tp) tp.textContent = `🪙 ${usuarioActual.puntos || 0}`;
         socket.emit('user_connected', usuarioActual);
     } else {
+        nav.classList.add('hidden');
         document.getElementById('barraUsuariosOnline').classList.add('hidden');
-        document.getElementById('badgeNivelHeader').classList.add('hidden');
-        document.getElementById('badgeRachaHeader').classList.add('hidden');
-        document.getElementById('headerAvatarContainer').innerHTML = renderLolAvatar('/logo.png', 1, 48);
-        container.innerHTML = `<span>No has iniciado sesión</span>`;
+        document.getElementById('headerAvatarContainer').innerHTML = renderAvatar('/logo.png', 44);
+        container.innerHTML = `<span class="text-slate-500">Sesión no iniciada</span>`;
         document.getElementById('seccion-auth').classList.remove('hidden');
         ['calculadora', 'almacen', 'combos', 'historial', 'top', 'ascensos', 'logs', 'admin', 'tienda'].forEach(s => {
             document.getElementById(`seccion-${s}`)?.classList.add('hidden');
@@ -470,6 +401,7 @@ function actualizarVistaUsuario() {
 
 async function cerrarSesion() {
     localStorage.removeItem('ae_auth_token');
+    invalidarCacheTabs();
     await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     socket.disconnect();
     socket.connect();
@@ -486,54 +418,47 @@ function cambiarPestana(pestana) {
     }
     pestanaActiva = pestana;
 
-    ['calc', 'almacen', 'combos', 'hist', 'top', 'ascensos', 'logs', 'admin', 'tienda'].forEach(t => {
-        const btn = document.getElementById(`tab-${t}`);
-        if (btn) btn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800';
-    });
+    const mapTabId = {
+        calculadora: 'calc', combos: 'combos', historial: 'hist', top: 'top',
+        tienda: 'tienda', almacen: 'almacen', ascensos: 'ascensos', logs: 'logs', admin: 'admin'
+    };
 
-    const targetId = pestana === 'calculadora' ? 'calc' : pestana === 'historial' ? 'hist' : pestana;
-    const targetBtn = document.getElementById(`tab-${targetId}`);
-    if (targetBtn) {
-        if (pestana === 'tienda') targetBtn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white';
-        else if (pestana === 'logs') targetBtn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs btn-discord';
-        else targetBtn.className = 'tab-btn px-4 py-2 rounded-xl font-bold text-xs btn-ae-action';
-    }
-
-    ['calculadora', 'almacen', 'combos', 'historial', 'top', 'ascensos', 'logs', 'admin', 'tienda'].forEach(s => {
-        const el = document.getElementById(`seccion-${s}`);
+    Object.entries(mapTabId).forEach(([sec, id]) => {
+        document.getElementById(`tab-${id}`)?.classList.toggle('active', sec === pestana);
+        const el = document.getElementById(`seccion-${sec}`);
         if (!el) return;
-        el.classList.remove('tab-content-anim');
-        if (s === pestana) {
+        el.classList.remove('view-anim');
+        if (sec === pestana) {
             el.classList.remove('hidden');
-            if (!modoRendimiento) { void el.offsetWidth; el.classList.add('tab-content-anim'); }
+            if (!modoRendimiento) { void el.offsetWidth; el.classList.add('view-anim'); }
         } else {
             el.classList.add('hidden');
         }
     });
 
-    if (pestana === 'calculadora') cargarStockMotores();
-    if (pestana === 'almacen' && esAdminOJefe && typeof cargarAlmacen === 'function') cargarAlmacen();
-    if (pestana === 'historial' && typeof cargarHistorial === 'function') cargarHistorial();
-    if (pestana === 'top' && typeof cargarTop === 'function') cargarTop();
+    // Apertura instantánea: usa caché si es reciente y refresca en segundo plano
+    if (pestana === 'calculadora' && necesitaRecarga('calculadora', 10000)) { cargarStockMotores(); marcarCargada('calculadora'); }
+    if (pestana === 'almacen' && esAdminOJefe && necesitaRecarga('almacen') && typeof cargarAlmacen === 'function') cargarAlmacen();
+    if (pestana === 'historial' && necesitaRecarga('historial') && typeof cargarHistorial === 'function') cargarHistorial();
+    if (pestana === 'top' && necesitaRecarga('top') && typeof cargarTop === 'function') cargarTop();
     if (pestana === 'tienda' && typeof renderTienda === 'function') renderTienda();
-    if (pestana === 'ascensos' && esAdminOJefe && typeof cargarSeccionAscensos === 'function') cargarSeccionAscensos();
+    if (pestana === 'ascensos' && esAdminOJefe && typeof cargarSeccionAscensos === 'function') cargarSeccionAscensos(false);
     if (pestana === 'logs' && esAdminOJefe && typeof cargarSeccionLogsDiscord === 'function') cargarSeccionLogsDiscord();
-    if (pestana === 'admin' && esAdminOJefe && typeof cargarGestionAdmin === 'function') {
+    if (pestana === 'admin' && esAdminOJefe && necesitaRecarga('admin') && typeof cargarGestionAdmin === 'function') {
         cargarGestionAdmin();
         if (typeof cargarConvenios === 'function') cargarConvenios();
     }
 }
 
-// Eventos en tiempo real optimizados (solo recarga la pestaña activa)
+// Eventos Socket.io sin sobrecargar CPU
 let debounceTimer = null;
-socket.on('online_users_update', (onlineList) => {
-    actualizarBarraOnline(onlineList);
-});
+socket.on('online_users_update', actualizarBarraOnline);
 
 socket.on('db_update', (data) => {
     if (data.evento === 'stock_actualizado') {
         stockMotores = { stock_v8: Number(data.stock_v8) || 0, stock_v12: Number(data.stock_v12) || 0 };
         actualizarIndicadorStockCalculadora();
+        invalidarCacheTabs('almacen');
         if (pestanaActiva === 'almacen' && typeof cargarAlmacen === 'function') cargarAlmacen();
         return;
     }
@@ -542,17 +467,18 @@ socket.on('db_update', (data) => {
     if (data.evento === 'piezas_imagenes_actualizadas') cargarImagenesPiezas();
 
     if (data.evento === 'nueva_factura' && data.total) {
+        invalidarCacheTabs('top', 'historial', 'admin', 'almacen');
         const tieneV12 = Array.isArray(data.items) && data.items.some(it => [7, 20, 21].includes(it.id));
         mostrarLiveFeedVenta(data.usuario_nombre || 'Un mecánico', data.cliente, data.total);
         if (data.total >= 500000 || tieneV12) {
-            mostrarAviso('🔥 ¡VENTA ÉPICA REGISTRADA!', `👷 ${data.usuario_nombre} cerró una orden de $${data.total.toLocaleString()} para ${data.cliente}`);
-            lanzarConfeti({ particleCount: 90, spread: 75, origin: { y: 0.5 } });
+            lanzarConfeti({ particleCount: 70, spread: 70, origin: { y: 0.55 } });
         }
-        if (usuarioActual && Number(data.usuario_id) === Number(usuarioActual.id)) actualizarBarraNivelHeader();
+    } else {
+        invalidarCacheTabs('top', 'historial', 'admin', 'almacen', 'ascensos');
     }
 
     if (data.evento === 'usuario_eliminado' && usuarioActual && Number(usuarioActual.id) === Number(data.usuario_id)) {
-        mostrarAviso('Cuenta Eliminada', 'Tu cuenta fue eliminada por un Administrador.', true);
+        mostrarAviso('Cuenta Eliminada', 'Tu cuenta fue dada de baja por Dirección.', true);
         cerrarSesion();
         return;
     }
@@ -572,8 +498,8 @@ socket.on('db_update', (data) => {
         if (pestanaActiva === 'historial' && typeof cargarHistorial === 'function') cargarHistorial();
         if (pestanaActiva === 'almacen' && usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && typeof cargarAlmacen === 'function') cargarAlmacen();
         if (pestanaActiva === 'admin' && usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && typeof cargarGestionAdmin === 'function') cargarGestionAdmin();
-        if (pestanaActiva === 'ascensos' && usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && typeof cargarSeccionAscensos === 'function') cargarSeccionAscensos();
-    }, 350);
+        if (pestanaActiva === 'ascensos' && usuarioActual && ['admin', 'jefe'].includes(usuarioActual.rol) && typeof cargarSeccionAscensos === 'function') cargarSeccionAscensos(false);
+    }, 400);
 });
 
 async function iniciarAplicacion() {
@@ -594,16 +520,16 @@ async function iniciarAplicacion() {
         window.history.replaceState({}, document.title, '/');
     }
 
-    await cargarImagenesPiezas();
+    // Cargar imágenes y sesión EN PARALELO para reducir a la mitad el tiempo de arranque
+    const [_, authResult] = await Promise.all([
+        cargarImagenesPiezas(),
+        apiFetch('/api/auth/me', { cache: 'no-store' })
+            .then(async res => ({ ok: res.ok, status: res.status, data: await res.json() }))
+            .catch(e => ({ ok: false, error: e.message }))
+    ]);
 
-    let errorMe = null;
-    try {
-        const res = await apiFetch('/api/auth/me', { cache: 'no-store' });
-        const data = await res.json();
-        if (res.ok && data.authenticated && data.user) usuarioActual = data.user;
-        else if (!res.ok) errorMe = data.error || `HTTP ${res.status}`;
-    } catch (e) {
-        errorMe = e.message;
+    if (authResult.ok && authResult.data?.authenticated && authResult.data?.user) {
+        usuarioActual = authResult.data.user;
     }
 
     actualizarVistaUsuario();
@@ -620,8 +546,8 @@ async function iniciarAplicacion() {
             discord_error: 'Error del servidor al guardar tu sesión.'
         };
         mostrarAviso('Error al iniciar con Discord', (msgs[authError] || `Error (${authError})`) + (authDetail ? `\n\nDetalle: ${authDetail}` : ''), true);
-    } else if (errorMe) {
-        mostrarAviso('Error de Sesión', `No se pudo comprobar tu sesión: ${errorMe}`, true);
+    } else if (!authResult.ok && authResult.error) {
+        mostrarAviso('Error de Conexión', authResult.error, true);
     }
 }
 

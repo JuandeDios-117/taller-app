@@ -7,7 +7,13 @@ const path = require('path');
 const db = require('./database');
 const { registerAuthRoutes, getSessionUserId } = require('./discordAuth');
 const { limpiarId, sincronizarUsuarioConDiscord } = require('./discordBot');
-const { CATALOGO_RANGOS, deducirClaveRango, obtenerUsuariosBaseSegura, procesarTablaAscensosEnCorte } = require('./ascensosService');
+const {
+    CATALOGO_RANGOS,
+    deducirClaveRango,
+    obtenerUsuariosBaseSegura,
+    sincronizarPlantillaDesdeDiscord,
+    procesarTablaAscensosEnCorte
+} = require('./ascensosService');
 const {
     enviarLogVentaDiscord,
     enviarLogCompraMotoresDiscord,
@@ -39,7 +45,6 @@ app.use((req, res, next) => {
     next();
 });
 
-// Caché ligero para recursos estáticos (evita recargar CSS/JS/logo en PCs básicas)
 app.use(express.static(__dirname, {
     maxAge: '1h',
     setHeaders: (res, filePath) => {
@@ -56,7 +61,7 @@ app.get('/', (req, res) => {
 app.get('/ping', (req, res) => res.status(200).send('OK'));
 
 // ==========================================
-// MIDDLEWARES DE SEGURIDAD (CERO FUGAS DE DATOS)
+// MIDDLEWARES DE SEGURIDAD
 // ==========================================
 async function requireAuth(req, res, next) {
     const uid = getSessionUserId(req);
@@ -105,21 +110,16 @@ io.on('connection', (socket) => {
     socket.on('user_connected', async (userData) => {
         if (!userData || !userData.id) return;
         const uid = Number(userData.id);
-        let avatarFinal = userData.avatar || null;
-        let nombreFinal = userData.nombre;
-
         try {
             const resUser = await db.execute({ sql: "SELECT nombre, avatar, rol, comision_porcentaje FROM usuarios WHERE id = ?", args: [uid] });
             if (resUser.rows[0]) {
-                avatarFinal = resUser.rows[0].avatar || avatarFinal;
-                nombreFinal = resUser.rows[0].nombre || nombreFinal;
                 onlineSockets.set(socket.id, {
                     id: uid,
-                    nombre: nombreFinal,
+                    nombre: resUser.rows[0].nombre || userData.nombre,
                     usuario: userData.usuario,
                     rol: resUser.rows[0].rol || userData.rol,
                     comision_porcentaje: resUser.rows[0].comision_porcentaje ?? userData.comision_porcentaje,
-                    avatar: avatarFinal
+                    avatar: resUser.rows[0].avatar || userData.avatar || null
                 });
                 emitirUsuariosOnline();
             }
@@ -137,7 +137,7 @@ io.on('connection', (socket) => {
 registerAuthRoutes(app, notificarCambioGlobal);
 
 // ==========================================
-// VINCULACIÓN Y SINCRONIZACIÓN DISCORD (ADMIN)
+// VINCULACIÓN Y SINCRONIZACIÓN DISCORD
 // ==========================================
 app.put('/api/usuarios/:id/vincular-discord', requireAdmin, async (req, res) => {
     const uid = Number(req.params.id);
@@ -202,20 +202,14 @@ app.post('/api/usuarios/:id/sincronizar-discord', requireAuth, async (req, res) 
 
 app.post('/api/discord/sincronizar-todos', requireAdmin, async (req, res) => {
     try {
-        const usuarios = await obtenerUsuariosBaseSegura();
-        let exitosos = 0, fallidos = 0;
-        for (const u of usuarios) {
-            if (!u.discord_id) continue;
-            const r = await sincronizarUsuarioConDiscord(u.id, { forzar: true, notificarCambioGlobal });
-            if (r.ok) exitosos++;
-            else fallidos++;
-        }
-        res.json({ message: `Sincronización completada: ${exitosos} actualizados, ${fallidos} sin cambios/error.` });
+        const resSync = await sincronizarPlantillaDesdeDiscord(notificarCambioGlobal);
+        if (!resSync.ok) return res.status(400).json({ error: resSync.razon });
+        res.json({ message: `Sincronización completada en lote: ${resSync.actualizados} trabajador(es) actualizados desde Discord.` });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==========================================
-// FOTOS DE PIEZAS (CON CACHÉ PARA PCs BÁSICAS)
+// FOTOS DE PIEZAS (CON CACHÉ EN MEMORIA)
 // ==========================================
 let cacheImagenesPiezas = null;
 
@@ -227,7 +221,7 @@ app.get('/api/piezas/imagenes', async (req, res) => {
             result.rows.forEach(r => { mapa[String(r.pieza_id)] = r.imagen_url; });
             cacheImagenesPiezas = mapa;
         }
-        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader('Cache-Control', 'public, max-age=120');
         res.json(cacheImagenesPiezas);
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -257,7 +251,7 @@ app.delete('/api/piezas/:id/imagen', requireAdmin, async (req, res) => {
 });
 
 // ==========================================
-// DISCORD CONFIG, LOGS & ASCENSOS (SOLO ADMIN)
+// DISCORD CONFIG, CANALES DEL BOT & ASCENSOS
 // ==========================================
 app.get('/api/discord/config', requireAdmin, async (req, res) => {
     try {
@@ -277,21 +271,26 @@ app.put('/api/discord/config', requireAdmin, async (req, res) => {
             });
         }
         notificarCambioGlobal('discord_config_actualizada');
-        res.json({ message: "Configuración de Discord guardada." });
+        res.json({ message: "Configuración del Bot guardada correctamente." });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.post('/api/discord/probar-log', requireAdmin, async (req, res) => {
-    const tipo = req.body.tipo === 'motores' ? 'motores' : 'ventas';
+    const tipo = ['ventas', 'motores', 'ascensos'].includes(req.body.tipo) ? req.body.tipo : 'ventas';
     try {
         const resultado = await enviarLogPruebaDiscord(tipo, req.user.nombre);
         if (!resultado.enviado) return res.status(400).json({ error: resultado.razon });
-        res.json({ message: `Mensaje de prueba enviado correctamente (${resultado.modo === 'bot' ? 'vía Bot' : 'vía Webhook'}).` });
+        res.json({ message: `Mensaje de prueba enviado correctamente por el Bot.` });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Plantilla de ascensos: si recibe ?sync=1 detecta roles automáticamente vía Bot en 1 petición
 app.get('/api/ascensos/plantilla', requireAdmin, async (req, res) => {
     try {
+        if (req.query.sync === '1') {
+            await sincronizarPlantillaDesdeDiscord(null).catch(() => {});
+        }
+
         const usuarios = await obtenerUsuariosBaseSegura();
         const mapaExtra = {};
         try {
@@ -325,7 +324,7 @@ app.put('/api/ascensos/actualizar-fila', requireAdmin, async (req, res) => {
         let nuevaComision = u.comision_porcentaje;
         let nuevoRol = u.rol;
 
-        if (rango_actual_clave && CATALOGO_RANGOS[rango_actual_clave] && rango_actual_clave !== 'ciudadano') {
+        if (rango_actual_clave && CATALOGO_RANGOS[rango_actual_clave] && !['ciudadano', 'inactividad'].includes(rango_actual_clave)) {
             nuevaComision = CATALOGO_RANGOS[rango_actual_clave].comision;
             if (rango_actual_clave === 'jefe') nuevoRol = 'jefe';
             else if (rango_actual_clave === 'subjefe' && nuevoRol === 'empleado') nuevoRol = 'admin';
@@ -353,16 +352,25 @@ app.put('/api/ascensos/actualizar-fila', requireAdmin, async (req, res) => {
 app.post('/api/ascensos/aplicar-ahora', requireAdmin, async (req, res) => {
     try {
         const resultado = await procesarTablaAscensosEnCorte(req.user.nombre || 'Admin', notificarCambioGlobal);
-        res.json({ message: `Ascensos aplicados: ${resultado.aplicados} | Bajas (Ciudadano): ${resultado.eliminados}.`, ...resultado });
+        res.json({
+            message: `Ascensos/Ajustes: ${resultado.aplicados} | Bajas: ${resultado.eliminados} | Roles cambiados en Discord: ${resultado.roles_cambiados}.`,
+            ...resultado
+        });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==========================================
-// CONVENIOS Y ALMACÉN (CON LOGS DE MOTORES)
+// CONVENIOS (CON CACHÉ) Y ALMACÉN
 // ==========================================
+let cacheConvenios = null;
+
 app.get('/api/convenios', requireAuth, async (req, res) => {
-    try { res.json((await db.execute("SELECT * FROM convenios_facciones ORDER BY faccion ASC")).rows); }
-    catch (err) { res.status(500).json({ error: err.message }); }
+    try {
+        if (!cacheConvenios) {
+            cacheConvenios = (await db.execute("SELECT * FROM convenios_facciones ORDER BY faccion ASC")).rows;
+        }
+        res.json(cacheConvenios);
+    } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.post('/api/convenios', requireAdmin, async (req, res) => {
@@ -373,6 +381,7 @@ app.post('/api/convenios', requireAdmin, async (req, res) => {
             sql: "INSERT OR REPLACE INTO convenios_facciones (faccion, porcentaje, usuario_nombre) VALUES (?, ?, ?)",
             args: [faccion.toUpperCase().trim(), Number(porcentaje), req.user.nombre || 'Admin']
         });
+        cacheConvenios = null;
         notificarCambioGlobal('convenios_actualizados');
         res.json({ message: "Convenio registrado." });
     } catch (err) { res.status(500).json({ error: err.message }); }
@@ -381,12 +390,12 @@ app.post('/api/convenios', requireAdmin, async (req, res) => {
 app.delete('/api/convenios/:id', requireAdmin, async (req, res) => {
     try {
         await db.execute({ sql: "DELETE FROM convenios_facciones WHERE id = ?", args: [req.params.id] });
+        cacheConvenios = null;
         notificarCambioGlobal('convenios_actualizados');
         res.json({ message: "Convenio eliminado." });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Endpoint ligero de stock V8/V12 para la calculadora (sin exponer capital a empleados)
 app.get('/api/almacen/stock-motores', requireAuth, async (req, res) => {
     try {
         const estado = (await db.execute("SELECT stock_v8, stock_v12 FROM taller_estado WHERE id = 1")).rows[0] || { stock_v8: 0, stock_v12: 0 };
@@ -444,18 +453,10 @@ app.post('/api/almacen/comprar-motor', requireAdmin, async (req, res) => {
         const v12Despues = tipo_motor === 'v12' ? v12Antes + cant : v12Antes;
         const capitalDespues = Number(estado.capital) - costoTotal;
 
-        // Log automático en Discord de compra de V8/V12 (no bloquea la respuesta)
         enviarLogCompraMotoresDiscord({
-            tipo_motor,
-            cantidad: cant,
-            costo_unitario: costoUnitario,
-            costo_total: costoTotal,
-            usuario_nombre: req.user.nombre,
-            usuario_discord_id: req.user.discord_id,
-            v8_antes: v8Antes,
-            v8_despues: v8Despues,
-            v12_antes: v12Antes,
-            v12_despues: v12Despues,
+            tipo_motor, cantidad: cant, costo_unitario: costoUnitario, costo_total: costoTotal,
+            usuario_nombre: req.user.nombre, usuario_discord_id: req.user.discord_id,
+            v8_antes: v8Antes, v8_despues: v8Despues, v12_antes: v12Antes, v12_despues: v12Despues,
             capital_despues: capitalDespues
         }).catch(() => {});
 
@@ -481,12 +482,9 @@ app.put('/api/almacen/ajuste-manual', requireAdmin, async (req, res) => {
         });
 
         enviarLogAjusteAlmacenDiscord({
-            usuario_nombre: req.user.nombre,
-            usuario_discord_id: req.user.discord_id,
-            v8_antes: Number(antes.stock_v8) || 0,
-            v8_despues: v8Num,
-            v12_antes: Number(antes.stock_v12) || 0,
-            v12_despues: v12Num,
+            usuario_nombre: req.user.nombre, usuario_discord_id: req.user.discord_id,
+            v8_antes: Number(antes.stock_v8) || 0, v8_despues: v8Num,
+            v12_antes: Number(antes.stock_v12) || 0, v12_despues: v12Num,
             capital_despues: capNum
         }).catch(() => {});
 
@@ -497,7 +495,7 @@ app.put('/api/almacen/ajuste-manual', requireAdmin, async (req, res) => {
 });
 
 // ==========================================
-// USUARIOS, FACTURAS (CON BLOQUEO V8+V12 Y LOGS), TOP Y TIENDA
+// USUARIOS, FACTURAS, TOP Y TIENDA
 // ==========================================
 app.get('/api/usuarios', requireAdmin, async (req, res) => {
     try { res.json(await obtenerUsuariosBaseSegura()); }
@@ -543,15 +541,12 @@ app.put('/api/usuarios/:id/avatar', requireAuth, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// REGISTRAR FACTURA (BLOQUEA V8 Y V12 SIN STOCK + LOGS A #ventas-hechas Y ALMACÉN)
 app.post('/api/facturas', requireAuth, async (req, res) => {
     const { cliente, items, descuento_porcentaje, es_precio_fabrica } = req.body;
     const usuario_id = Number(req.user.id);
     const user = req.user;
 
-    if (!Array.isArray(items) || items.length === 0) {
-        return res.status(400).json({ error: "No hay productos en la orden." });
-    }
+    if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: "No hay productos en la orden." });
 
     try {
         const aplicarFabrica = Boolean(es_precio_fabrica) && (user.rol === 'admin' || user.rol === 'jefe');
@@ -568,26 +563,20 @@ app.post('/api/facturas', requireAuth, async (req, res) => {
         const stockV8Actual = Number(estado.stock_v8) || 0;
         const stockV12Actual = Number(estado.stock_v12) || 0;
 
-        // BLOQUEO ESTRICTO DE STOCK PARA V8 Y V12
         if (v8Necesarios > 0 && stockV8Actual < v8Necesarios) {
-            return res.status(400).json({
-                error: `Stock de V8 insuficiente: se requieren ${v8Necesarios} Motor(es) V8 y solo hay ${stockV8Actual} en almacén. Pide a un Admin que rellene el stock.`
-            });
+            return res.status(400).json({ error: `Stock de V8 insuficiente: se requieren ${v8Necesarios} y solo hay ${stockV8Actual} en almacén.` });
         }
         if (v12Necesarios > 0 && stockV12Actual < v12Necesarios) {
-            return res.status(400).json({
-                error: `Stock de V12 insuficiente: se requieren ${v12Necesarios} Motor(es) V12 y solo hay ${stockV12Actual} en almacén. Pide a un Admin que rellene el stock.`
-            });
+            return res.status(400).json({ error: `Stock de V12 insuficiente: se requieren ${v12Necesarios} y solo hay ${stockV12Actual} en almacén.` });
         }
 
-        // Descuento atómico antes de registrar la factura para evitar doble venta simultánea
         if (v8Necesarios > 0 || v12Necesarios > 0) {
             const updStock = await db.execute({
                 sql: "UPDATE taller_estado SET stock_v8 = stock_v8 - ?, stock_v12 = stock_v12 - ? WHERE id = 1 AND stock_v8 >= ? AND stock_v12 >= ?",
                 args: [v8Necesarios, v12Necesarios, v8Necesarios, v12Necesarios]
             });
             if (!updStock.rowsAffected) {
-                return res.status(400).json({ error: "El stock de motores cambió justo ahora y ya no alcanza. Verifica el almacén." });
+                return res.status(400).json({ error: "El stock de motores acaba de cambiar y ya no alcanza." });
             }
         }
 
@@ -632,38 +621,20 @@ app.post('/api/facturas', requireAuth, async (req, res) => {
                 args: [`Salida Orden #${facturaId} (Cliente: ${clienteFinal}): ${v8Necesarios > 0 ? v8Necesarios + 'x V8 ' : ''}${v12Necesarios > 0 ? v12Necesarios + 'x V12' : ''}`, user.nombre]
             });
 
-            // Log automático de consumo de motores V8/V12 en Discord
             enviarLogGastoMotoresDiscord({
-                factura_id: facturaId,
-                trabajador_nombre: user.nombre,
-                trabajador_discord_id: user.discord_id,
-                cliente: clienteFinal,
-                v8_usados: v8Necesarios,
-                v12_usados: v12Necesarios,
-                v8_antes: stockV8Actual,
-                v8_despues: v8Despues,
-                v12_antes: stockV12Actual,
-                v12_despues: v12Despues
+                factura_id: facturaId, trabajador_nombre: user.nombre, trabajador_discord_id: user.discord_id,
+                cliente: clienteFinal, v8_usados: v8Necesarios, v12_usados: v12Necesarios,
+                v8_antes: stockV8Actual, v8_despues: v8Despues, v12_antes: stockV12Actual, v12_despues: v12Despues
             }).catch(() => {});
 
             notificarCambioGlobal('stock_actualizado', { stock_v8: v8Despues, stock_v12: v12Despues });
         }
 
-        // Log automático de la venta completa en el canal #ventas-hechas
         enviarLogVentaDiscord({
-            factura_id: facturaId,
-            trabajador_nombre: user.nombre,
-            trabajador_discord_id: user.discord_id,
-            cliente: clienteFinal,
-            items: itemsDetallados,
-            subtotal: subtotal_bruto,
-            descuento_porcentaje: pctDescuento,
-            coste_fabrica_total,
-            ganancia_neta,
-            comision_empleado,
-            porcentaje_comision: comisionPct,
-            total_cliente,
-            es_precio_fabrica: aplicarFabrica
+            factura_id: facturaId, trabajador_nombre: user.nombre, trabajador_discord_id: user.discord_id,
+            cliente: clienteFinal, items: itemsDetallados, subtotal: subtotal_bruto, descuento_porcentaje: pctDescuento,
+            coste_fabrica_total, ganancia_neta, comision_empleado, porcentaje_comision: comisionPct,
+            total_cliente, es_precio_fabrica: aplicarFabrica
         }).catch(() => {});
 
         notificarCambioGlobal('nueva_factura', { usuario_id, usuario_nombre: user.nombre, cliente: clienteFinal, total: total_cliente, items: itemsDetallados });
