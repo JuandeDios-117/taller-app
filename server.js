@@ -6,7 +6,7 @@ const path = require('path');
 
 const db = require('./database');
 const { registerAuthRoutes, getSessionUserId } = require('./discordAuth');
-const { limpiarId, sincronizarUsuarioConDiscord } = require('./discordBot');
+const { limpiarId, esOwnerDiscord, sincronizarUsuarioConDiscord } = require('./discordBot');
 const {
     CATALOGO_RANGOS,
     deducirClaveRango,
@@ -45,16 +45,21 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use(express.static(__dirname, {
-    maxAge: '1h',
+// Caché solo para imágenes; HTML, JS y CSS siempre actualizados al instante
+const staticOptions = {
+    maxAge: '1d',
     setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        if (/\.(html|js|css)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        }
     }
-}));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+};
+
+app.use(express.static(__dirname, staticOptions));
+app.use(express.static(path.join(__dirname, 'public'), staticOptions));
 
 app.get('/', (req, res) => {
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
@@ -67,15 +72,21 @@ async function requireAuth(req, res, next) {
     const uid = getSessionUserId(req);
     if (!uid) return res.status(401).json({ error: 'Sesión no iniciada o expirada.' });
     try {
-        const uRes = await db.execute({
-            sql: `SELECT id, nombre, usuario, COALESCE(rol, 'empleado') as rol,
-                         COALESCE(comision_porcentaje, 30) as comision_porcentaje,
-                         COALESCE(puntos, 0) as puntos, avatar, discord_id
-                  FROM usuarios WHERE id = ?`,
-            args: [uid]
-        });
+        const uRes = await db.execute({ sql: "SELECT * FROM usuarios WHERE id = ?", args: [uid] });
         if (uRes.rows.length === 0) return res.status(401).json({ error: 'Cuenta no válida.' });
-        req.user = uRes.rows[0];
+        const row = uRes.rows[0];
+        const esOwner = row.discord_id && esOwnerDiscord(row.discord_id);
+
+        req.user = {
+            id: Number(row.id),
+            nombre: row.nombre,
+            usuario: row.usuario,
+            rol: esOwner ? 'jefe' : (row.rol || 'empleado').toString().trim().toLowerCase(),
+            comision_porcentaje: esOwner ? 0 : (row.comision_porcentaje !== null && row.comision_porcentaje !== undefined ? Number(row.comision_porcentaje) : 30),
+            puntos: Number(row.puntos) || 0,
+            avatar: row.avatar || null,
+            discord_id: row.discord_id || null
+        };
         next();
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -111,15 +122,17 @@ io.on('connection', (socket) => {
         if (!userData || !userData.id) return;
         const uid = Number(userData.id);
         try {
-            const resUser = await db.execute({ sql: "SELECT nombre, avatar, rol, comision_porcentaje FROM usuarios WHERE id = ?", args: [uid] });
+            const resUser = await db.execute({ sql: "SELECT * FROM usuarios WHERE id = ?", args: [uid] });
             if (resUser.rows[0]) {
+                const row = resUser.rows[0];
+                const esOwner = row.discord_id && esOwnerDiscord(row.discord_id);
                 onlineSockets.set(socket.id, {
                     id: uid,
-                    nombre: resUser.rows[0].nombre || userData.nombre,
-                    usuario: userData.usuario,
-                    rol: resUser.rows[0].rol || userData.rol,
-                    comision_porcentaje: resUser.rows[0].comision_porcentaje ?? userData.comision_porcentaje,
-                    avatar: resUser.rows[0].avatar || userData.avatar || null
+                    nombre: row.nombre || userData.nombre,
+                    usuario: row.usuario || userData.usuario,
+                    rol: esOwner ? 'jefe' : (row.rol || userData.rol || 'empleado'),
+                    comision_porcentaje: esOwner ? 0 : (row.comision_porcentaje ?? userData.comision_porcentaje ?? 30),
+                    avatar: row.avatar || userData.avatar || null
                 });
                 emitirUsuariosOnline();
             }
@@ -284,7 +297,6 @@ app.post('/api/discord/probar-log', requireAdmin, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Plantilla de ascensos: si recibe ?sync=1 detecta roles automáticamente vía Bot en 1 petición
 app.get('/api/ascensos/plantilla', requireAdmin, async (req, res) => {
     try {
         if (req.query.sync === '1') {
